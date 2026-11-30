@@ -214,6 +214,15 @@ return [
             // Sidebar visibility only; operational permissions remain available.
             'sidebar_navigation' => ['dashboard', 'operations', 'at_a_glance'],
 
+            // Presentation only: these cards are omitted from the operations index.
+            'operations_hidden_groups' => ['structure', 'reports'],
+            'operations_hidden_resources' => [
+                'invoice-installments', 'loyalty-rules', 'loyalty-rewards', 'loyalty-claims',
+                'users', 'roles', 'role-assignments',
+                'support-categories', 'support-sla',
+                'facility-schedules', 'facility-time-slots', 'facility-rules', 'facility-blackouts',
+            ],
+
             'permissions' => [
                 'building-staff.manage',
                 'charge-sms.manage',

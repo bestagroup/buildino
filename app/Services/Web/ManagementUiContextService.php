@@ -223,6 +223,25 @@ final class ManagementUiContextService
         return $context;
     }
 
+    /** Operations landing-page presentation; never use this to authorize a request. */
+    public function canListInOperations(User $user, string $key, array $resource): bool
+    {
+        if (($resource['hidden'] ?? false) || ! $this->canSeeResource($user, $resource)) {
+            return false;
+        }
+
+        $context = $this->context($user);
+        if ($context['is_superadmin'] || $context['platform_access']
+            || ! collect($context['roles'])->contains('name', 'building_manager')) {
+            return true;
+        }
+
+        $configuration = config('role_matrix.roles.building_manager', []);
+
+        return ! in_array($resource['group'] ?? null, $configuration['operations_hidden_groups'] ?? [], true)
+            && ! in_array($key, $configuration['operations_hidden_resources'] ?? [], true);
+    }
+
     public function canSeeResource(
         User $user,
         array $resource

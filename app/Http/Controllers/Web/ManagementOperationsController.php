@@ -27,8 +27,9 @@ class ManagementOperationsController extends Controller
         $resources = collect(
             config('management_crud.resources', [])
         )->filter(
-            fn (array $resource): bool => ! ($resource['hidden'] ?? false) && $ui->canSeeResource(
+            fn (array $resource, string $key): bool => $ui->canListInOperations(
                 $user,
+                $key,
                 $resource
             )
         );
