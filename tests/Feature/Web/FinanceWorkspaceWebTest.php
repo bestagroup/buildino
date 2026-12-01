@@ -38,6 +38,25 @@ final class FinanceWorkspaceWebTest extends TestCase
         }
     }
 
+    public function test_building_bills_are_grouped_by_period_across_record_pages_and_keep_installment_amounts(): void
+    {
+        $graph = $this->createBuildingGraph();
+        $other = $this->createBuildingGraph();
+        $user = $this->createUser();
+        $this->grant($user, ['expenses.view'], $graph['building']);
+        $period = \App\Models\ChargePeriod::create(['building_id' => $graph['building']->id, 'title' => 'مهر ۱۴۰۵', 'period_start' => '2026-09-23', 'period_end' => '2026-10-22', 'due_date' => '2026-10-23', 'status' => 'draft']);
+        for ($i = 0; $i < 25; $i++) {
+            $expense = BuildingExpense::create(['building_id' => $graph['building']->id, 'title' => 'سند '.$i, 'amount' => 1000, 'expense_date' => today(), 'status' => 'draft']);
+            $expense->periodAllocations()->create(['charge_period_id' => $period->id, 'sequence' => 1, 'amount' => 500]);
+        }
+        $url = '/api/v1/expenses?group_by_period=1&building_id=';
+        $this->actingAs($user)->getJson($url.$graph['building']->id)->assertOk()->assertJsonPath('total', 1)
+            ->assertJsonPath('data.0.amount', 12500)->assertJsonCount(25, 'data.0.records')->assertJsonPath('data.0.records.0.period_amount', 500);
+        $this->getJson($url.$other['building']->id)->assertOk()->assertJsonCount(0, 'data');
+        BuildingExpense::create(['building_id' => $graph['building']->id, 'title' => 'بدون دوره', 'amount' => 700, 'expense_date' => today(), 'status' => 'draft']);
+        $this->getJson($url.$graph['building']->id)->assertOk()->assertJsonPath('total', 2)->assertJsonPath('data.1.amount', 700);
+    }
+
     public function test_embedded_invoice_workspace_keeps_the_selected_unit_and_building(): void
     {
         $inside = $this->createBuildingGraph(); $outside = $this->createBuildingGraph(); $user = $this->createUser();

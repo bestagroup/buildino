@@ -135,6 +135,7 @@ const load = async (target = 1) => {
     loading.value = true;
     try {
         const url = new URL(endpoint(props.resource.list.url), window.location.origin); url.searchParams.set('page', String(target)); url.searchParams.set('per_page', '20'); url.searchParams.set('building_id', buildingId.value);
+        if (expenseMode.value) url.searchParams.set('group_by_period', '1');
         const payload = await apiRequest<{ parents?: { id: number; title: string }[]; data: CrudRecord[]; meta?: { current_page: number; last_page: number; total: number }; current_page?: number; last_page?: number; total?: number }>(url.toString(), { csrfToken: props.csrfToken });
         if (disposed || version !== ticket) return;
         listLoaded.value = true;
@@ -267,6 +268,14 @@ onBeforeUnmount(() => { disposed = true; ticket++; window.removeEventListener('b
             <section v-if="building" class="ownership-card" :aria-busy="loading"><div class="ownership-card__heading ownership-card__heading--split finance-heading"><div><h3 id="finance-record-list-title" tabindex="-1">{{ title }}</h3><p v-if="listLoaded">{{ money(total) }} مورد ثبت‌شده · {{ scopeLabel }}</p></div><div class="finance-actions"><button type="button" class="ownership-button" :disabled="loading" @click="load(page)">به‌روزرسانی</button><button v-if="canCreate" type="button" class="ownership-button ownership-button--primary" data-finance-create @click="openEditor()">+ {{ resourceKey === 'bank-accounts' ? 'حساب جدید' : resourceKey === 'loyalty-rules' ? 'نسخه جدید قاعده' : resourceKey === 'wallet-payouts' ? 'درخواست برداشت' : resourceKey === 'bill-payments' ? 'ثبت قبض' : 'ثبت جدید' }}</button></div></div>
                 <label class="ownership-field"><span>جست‌وجو در همین صفحه</span><input v-model="search" type="search" placeholder="عنوان، شماره یا وضعیت"></label><p v-if="!categoryMode" class="finance-hint">مبالغ به {{ currency }} نمایش داده می‌شوند.</p>
                 <div v-if="loading" class="finance-empty" role="status">در حال دریافت اطلاعات…</div><div v-else-if="!listLoaded" class="finance-empty" role="status" data-finance-load-failed>اطلاعات دریافت نشد؛ برای تلاش دوباره «به‌روزرسانی» را بزنید.</div><div v-else-if="!filtered.length" class="finance-empty">{{ search ? 'موردی در این صفحه پیدا نشد.' : categoryMode ? 'هنوز دسته هزینه‌ای ثبت نشده است. برای شروع «ثبت جدید» را بزنید.' : 'هنوز موردی برای این ساختمان ثبت نشده است.' }}</div>
+                <div v-else-if="expenseMode" class="finance-period-list">
+                    <details v-for="period in filtered" :key="String(period.id)" class="ownership-card">
+                        <summary class="ownership-card__heading finance-heading"><strong>{{ period.title }}</strong><span>مجموع دوره: {{ money(Number(period.amount)) }} {{ currency }} · {{ money(Number(period.document_count)) }} صورتحساب</span><span class="ownership-button">جزئیات</span></summary>
+                        <div class="finance-table-region"><table class="finance-table"><thead><tr><th>عنوان صورتحساب</th><th>شماره رسید / فاکتور</th><th>مبلغ این دوره</th><th>عملیات</th></tr></thead><tbody>
+                            <tr v-for="record in (period.records as CrudRecord[])" :key="String(record.id)"><td>{{ record.title }}</td><td>{{ record.invoice_number || '—' }}</td><td>{{ money(Number(record.period_amount)) }} {{ currency }}</td><td><button type="button" class="ownership-button" @click="selected = record; view = 'detail'; focus('#finance-record-detail-title')">مشاهده صورتحساب</button></td></tr>
+                        </tbody><tfoot><tr><th colspan="2">جمع کل دوره</th><td>{{ money(Number(period.amount)) }} {{ currency }}</td><td></td></tr></tfoot></table></div>
+                    </details>
+                </div>
                 <ul v-else-if="cardList" class="operation-record-list" :class="{ 'operation-record-list--compact': categoryMode }" :aria-label="title">
                     <li v-for="row in filtered" :key="String(row.id)">
                         <UiRecordCard :title="rowTitle(row)" :subtitle="categoryMode ? String(readValue(row, 'parent.title') || 'دسته اصلی') : undefined">

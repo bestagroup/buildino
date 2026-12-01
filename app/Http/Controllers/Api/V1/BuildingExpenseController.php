@@ -27,6 +27,29 @@ class BuildingExpenseController extends Controller
         /** @var User $user */
         $user = $request->user();
 
+        if ($request->boolean('group_by_period')) {
+            $request->validate(['building_id' => ['required', 'integer', 'min:1']]);
+            $base = $scope->apply(BuildingExpense::query(), $user, 'expenses.view')
+                ->where('building_expenses.building_id', $request->integer('building_id'));
+            $groups = BuildingExpense::whereIn('building_expenses.id', (clone $base)->select('building_expenses.id'))->leftJoin('expense_period_allocations as allocation', 'allocation.building_expense_id', '=', 'building_expenses.id')
+                ->leftJoin('charge_periods as period', 'period.id', '=', 'allocation.charge_period_id')
+                ->selectRaw('allocation.charge_period_id as id, period.title, period.period_start, COUNT(*) as document_count, SUM(COALESCE(allocation.amount, building_expenses.amount)) as amount')
+                ->groupBy('allocation.charge_period_id', 'period.title', 'period.period_start')
+                ->orderByDesc('period.period_start')->paginate(20);
+            $groups->setCollection($groups->getCollection()->map(function ($group) use ($base) {
+                $records = (clone $base)->with('periodAllocations.chargePeriod:id,title,status')
+                    ->when($group->id !== null, fn ($q) => $q->whereHas('periodAllocations', fn ($a) => $a->where('charge_period_id', $group->id)), fn ($q) => $q->doesntHave('periodAllocations'))
+                    ->orderBy('id')->get()->map(function ($expense) use ($group) {
+                        $expense->setAttribute('period_amount', $group->id === null ? $expense->amount : (int) $expense->periodAllocations->where('charge_period_id', $group->id)->sum('amount'));
+                        return $expense;
+                    });
+                return ['id' => $group->id ?? 'unassigned', 'building_id' => request()->integer('building_id'),
+                    'title' => $group->title ?: 'صورتحساب‌های بدون دوره', 'amount' => (int) $group->amount,
+                    'document_count' => (int) $group->document_count, 'records' => $records];
+            }));
+            return response()->json($groups);
+        }
+
         $items = $scope->apply(
             BuildingExpense::query()->with('periodAllocations.chargePeriod:id,title,status'),
             $user,
