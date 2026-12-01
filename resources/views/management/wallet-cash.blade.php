@@ -5,6 +5,7 @@
 @section('content')
 @php($money = fn ($v) => number_format((int) $v))
 <div class="ownership-page">
+@include('management.partials.finance-navigation', ['currentResource' => 'wallet-cash'])
 <h2>دریافت و پرداخت صندوق ساختمان</h2>
 @if(session('status'))<p role="status" class="alert alert-success">{{ session('status') }}</p>@endif
 @if($errors->any())<div role="alert" class="alert alert-danger">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif

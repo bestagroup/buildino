@@ -17,6 +17,27 @@ final class FinanceWorkspaceWebTest extends TestCase
 {
     use RefreshDatabase, CreatesBuildingDomainData;
 
+    public function test_manager_finance_navigation_has_the_requested_order_on_all_nine_pages(): void
+    {
+        $graph = $this->createBuildingGraph();
+        $user = $this->createUser();
+        $keys = \App\Support\ManagementPageCatalog::CHARGE_TABS;
+        $this->grant($user, [...collect($keys)->map(fn ($key) => config("management_crud.resources.$key.permission"))->all(), 'reports.dashboard.view'], $graph['building']);
+        $this->actingAs($user);
+        foreach ($keys as $key) {
+            $response = $this->get('/management/operations/'.$key.'?building_id='.$graph['building']->id)->assertOk();
+            if (in_array($key, ['charge-formulas', 'charge-periods', 'wallet-cash', 'charge-sms'], true)) {
+                $response->assertSeeInOrder(array_values(\App\Support\ManagementPageCatalog::FINANCE_TITLES));
+                foreach ($keys as $target) {
+                    $response->assertSee(route('management.operations.show', ['resource' => $target, 'building_id' => $graph['building']->id]));
+                }
+            } else {
+                $response->assertInertia(fn (Assert $page) => $page->where('workspace.chargeTabs', $keys)
+                    ->where('workspace.navigation', fn ($links) => collect($keys)->every(fn ($target) => collect($links)->contains('key', $target))));
+            }
+        }
+    }
+
     public function test_embedded_invoice_workspace_keeps_the_selected_unit_and_building(): void
     {
         $inside = $this->createBuildingGraph(); $outside = $this->createBuildingGraph(); $user = $this->createUser();

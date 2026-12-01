@@ -4,13 +4,13 @@
     $financeCurrentGroup = $financeGroups->first(fn ($group) => in_array($currentResource, $group['resources'], true));
     $financeTabKeys = in_array($currentResource, \App\Support\ManagementPageCatalog::CHARGE_TABS, true)
         ? \App\Support\ManagementPageCatalog::CHARGE_TABS : ($financeCurrentGroup['resources'] ?? []);
-    $financeUrl = fn ($key) => route('management.operations.show', array_filter(['resource' => $key, 'building_id' => request()->integer('building_id') ?: null]));
+    $financeUrl = fn ($key) => route('management.operations.show', array_filter(['resource' => $key, 'building_id' => request()->integer('building_id') ?: (isset($building) ? $building?->id : null)]));
 @endphp
 <nav class="finance-navigation" aria-label="بخش‌های مالی" data-finance-navigation>
     <div class="finance-tabs">
         @foreach ($financeTabKeys as $key)
             @if (in_array($key, $financeVisible, true))
-                <a href="{{ $financeUrl($key) }}" @if ($key === $currentResource) aria-current="page" @endif>{{ config("management_crud.resources.$key.title") }}</a>
+                <a href="{{ $financeUrl($key) }}" @if ($key === $currentResource) aria-current="page" @endif>{{ \App\Support\ManagementPageCatalog::FINANCE_TITLES[$key] ?? config("management_crud.resources.$key.title") }}</a>
             @endif
         @endforeach
     </div>
@@ -20,7 +20,7 @@
                 <section><h3>{{ $group['title'] }}</h3>
                     @foreach ($group['resources'] as $key)
                         @if (in_array($key, $financeVisible, true))
-                            <a href="{{ $financeUrl($key) }}" @if ($key === $currentResource) aria-current="page" @endif>{{ config("management_crud.resources.$key.title") }}</a>
+                            <a href="{{ $financeUrl($key) }}" @if ($key === $currentResource) aria-current="page" @endif>{{ \App\Support\ManagementPageCatalog::FINANCE_TITLES[$key] ?? config("management_crud.resources.$key.title") }}</a>
                         @endif
                     @endforeach
                 </section>

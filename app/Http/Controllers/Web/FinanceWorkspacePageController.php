@@ -61,7 +61,7 @@ final class FinanceWorkspacePageController extends Controller
         }
         $visible = $ui->visibleResourceKeys($user);
         $navigation = collect(config('management_crud.resources'))->filter(fn (array $item, string $key): bool => $item['group'] === 'finance' && in_array($key, $visible, true))
-            ->map(fn (array $item, string $key): array => ['key' => $key, 'title' => $item['title'], 'url' => route('management.operations.show', $key)])->values();
+            ->map(fn (array $item, string $key): array => ['key' => $key, 'title' => ManagementPageCatalog::FINANCE_TITLES[$key] ?? $item['title'], 'url' => route('management.operations.show', $key)])->values();
         $scopeIds = $buildings->pluck('id');
         $lookups = [];
         $blocks = collect();
