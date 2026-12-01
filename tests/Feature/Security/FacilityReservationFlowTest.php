@@ -38,6 +38,36 @@ class FacilityReservationFlowTest extends TestCase
         ]);
     }
 
+    public function test_availability_distinguishes_unscheduled_days_and_inactive_facilities(): void
+    {
+        $structure = $this->createStructure('AVAILABILITY');
+        $facility = $this->createFacility($structure['building'], 'AVAIL-GYM', false);
+        $day = now()->addDay();
+        $availability = app(\App\Services\FacilityAvailabilityService::class);
+        $read = fn () => $availability->forDate($facility->fresh(), $day->toDateString());
+
+        $this->assertTrue($read()['manual_allowed']);
+        $schedule = $facility->facilitySchedules()->create([
+            'day_of_week' => $day->copy()->addDay()->dayOfWeek,
+            'start_time' => '08:00', 'end_time' => '22:00', 'is_active' => true,
+        ]);
+        $this->assertFalse($read()['manual_allowed']);
+        $this->assertSame([], $read()['slots']);
+
+        $schedule->update(['day_of_week' => $day->dayOfWeek]);
+        $this->assertTrue($read()['manual_allowed']);
+        $schedule->facilityTimeSlots()->create([
+            'start_time' => '10:00', 'end_time' => '11:00',
+            'capacity' => 1, 'price' => 0, 'is_active' => true,
+        ]);
+        $this->assertFalse($read()['manual_allowed']);
+        $this->assertTrue($read()['slots'][0]['is_available']);
+
+        $facility->update(['is_active' => false]);
+        $this->assertFalse($read()['manual_allowed']);
+        $this->assertFalse($read()['slots'][0]['is_available']);
+    }
+
     public function test_scoped_manager_can_configure_facility_only_in_assigned_building(): void
     {
         $manager = $this->createUser(

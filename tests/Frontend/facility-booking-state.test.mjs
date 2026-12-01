@@ -32,3 +32,12 @@ test('manual time compatibility requires an active facility without slots; error
         mode = current; await picker.load({ id: 1 }, '2099-01-01'); picker.manual('09:00', '10:00'); assert.equal(picker.selection, null);
     }
 });
+
+test('server schedule decision prevents manual booking on an unscheduled day', async () => {
+    const picker = create(async () => ({ data: {
+        facility_is_active: true, manual_allowed: false, slots: [], schedules: [],
+    } }));
+    await picker.load({ id: 1 }, '2099-01-01');
+    picker.manual('09:00', '10:00');
+    assert.equal(picker.selection, null);
+});

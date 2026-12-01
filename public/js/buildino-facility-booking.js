@@ -20,7 +20,7 @@
                     const availability = result.data;
                     if (!availability || !Array.isArray(availability.slots)) throw new Error('پاسخ زمان‌بندی معتبر نیست.');
                     const activeSchedules = (facility.schedules || []).filter(row => row.is_active);
-                    const manualAllowed = Boolean(availability.facility_is_active && !availability.slots.length && ((availability.schedules || []).length || !activeSchedules.length));
+                    const manualAllowed = typeof availability.manual_allowed === 'boolean' ? availability.manual_allowed : Boolean(availability.facility_is_active && !availability.slots.length && ((availability.schedules || []).length || !activeSchedules.length));
                     emit({ phase: 'ready', availability, manualAllowed });
                 } catch (error) { if (ticket === current) emit({ phase: 'error', error }); }
             },

@@ -66,7 +66,7 @@ final class FacilityAvailabilityService
                     'remaining_capacity' => max(0, $capacity - $reservedCount),
                     'price' => (int) $slot->price,
                     'is_blackout' => $blocked,
-                    'is_available' => ! $blocked && $startAt->isFuture() && $reservedCount < $capacity,
+                    'is_available' => (bool) $facility->is_active && ! $blocked && $startAt->isFuture() && $reservedCount < $capacity,
                 ];
             }
         }
@@ -76,6 +76,8 @@ final class FacilityAvailabilityService
             'date' => $day->toDateString(),
             'day_of_week' => $day->dayOfWeek,
             'facility_is_active' => (bool) $facility->is_active,
+            'manual_allowed' => (bool) $facility->is_active && count($slots) === 0
+                && ($schedules->isNotEmpty() || $facility->facilitySchedules->where('is_active', true)->isEmpty()),
             'schedules' => $schedules->map(fn ($schedule): array => [
                 'id' => $schedule->id,
                 'start_time' => $schedule->start_time,

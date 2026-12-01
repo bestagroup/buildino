@@ -108,7 +108,7 @@
     const reservation = document.querySelector('[data-portal-form="reservation"]');
     if (reservation) {
         const facility = reservation.elements.facility_id, date = reservation.elements.reservation_date, description = reservation.elements.description;
-        const start = reservation.elements.start_time, end = reservation.elements.end_time, submit = reservation.querySelector('[type="submit"]');
+        const submit = reservation.querySelector('[type="submit"]');
         const body = reservation.querySelector('.modal-body'), footer = reservation.querySelector('.modal-footer'), modal = reservation.closest('.modal');
         reservation.noValidate = true;
         modal.classList.add('resident-booking-modal'); body.classList.remove('portal-form-grid');
@@ -155,7 +155,12 @@
         const picker = window.BuildinoFacilityBooking.create({ request: (...args) => window.BuildinoPortalApi(...args), change: state => {
             slotId.value = state.selection?.slotId || '';
             status.textContent = window.BuildinoFacilityBooking.status(state);
-            for (const field of [start, end]) { field.closest('.portal-field').hidden = !state.manualAllowed; field.disabled = !state.manualAllowed; }
+            for (const name of ['start_time', 'end_time']) {
+                const field = reservation.elements[name];
+                field.closest('.portal-field').hidden = !state.manualAllowed;
+                field.disabled = !state.manualAllowed;
+                if (field.dataset.buildinoGregorianValue) field.previousElementSibling.disabled = !state.manualAllowed;
+            }
             window.BuildinoFacilityBooking.render(slots, state, { money: formatMoney, pick: id => picker.pick(id), name: 'resident_slot' });
             if (state.phase === 'error') { const retry = make('button', 'portal-action-button', 'تلاش دوباره'); retry.type = 'button'; retry.addEventListener('click', load); slots.append(retry); }
             sync();
@@ -166,13 +171,20 @@
             return ['year', 'month', 'day'].map(type => parts.find(part => part.type === type).value).join('-');
         };
         const setDate = value => {
+            const date = reservation.elements.reservation_date;
             if (date.dataset.buildinoGregorianValue) { date.previousElementSibling.value = window.BuildinoJalaliDatepicker.serverToJalali(value, 'date'); date.previousElementSibling.dispatchEvent(new Event('input', { bubbles: true })); }
             else date.value = value;
         };
         const load = () => {
             if (locked()) return;
-            go(0); start.value = ''; end.value = ''; const option = facility.selectedOptions[0]; policy.textContent = option?.dataset.policy || '';
-            picker.load({ id: Number(facility.value), default_price: Number(option?.dataset.price || 0), requires_payment: option?.dataset.requiresPayment === '1' }, date.value);
+            go(0);
+            for (const name of ['start_time', 'end_time']) {
+                const field = reservation.elements[name];
+                field.value = '';
+                if (field.dataset.buildinoGregorianValue) field.previousElementSibling.value = '';
+            }
+            const option = facility.selectedOptions[0]; policy.textContent = option?.dataset.policy || '';
+            picker.load({ id: Number(facility.value), default_price: Number(option?.dataset.price || 0), requires_payment: option?.dataset.requiresPayment === '1' }, reservation.elements.reservation_date.value);
         };
         const proceed = () => {
             if (!picker.selection || locked()) return;
@@ -183,8 +195,25 @@
             review.append(make('p', '', policy.textContent)); go(1); review.tabIndex = -1; review.focus();
         };
         next.addEventListener('click', proceed); back.addEventListener('click', () => { if (!locked()) { go(0); next.focus(); } });
-        for (const field of [start, end]) field.addEventListener('input', () => picker.manual(start.value, end.value));
-        facility.addEventListener('change', load); date.addEventListener('change', load);
+        // The Jalali picker updates a hidden Gregorian input without emitting its change event.
+        // Delegate from the visible controls too, including controls enhanced after this script.
+        let refreshQueued = false;
+        reservation.addEventListener('input', refreshBookingField);
+        reservation.addEventListener('change', refreshBookingField);
+        reservation.addEventListener('jdp:change', refreshBookingField);
+        function refreshBookingField(event) {
+            const field = event.target;
+            const name = field.name || field.nextElementSibling?.name;
+            if (!['reservation_date', 'start_time', 'end_time'].includes(name)) return;
+            if (refreshQueued) return;
+            refreshQueued = true;
+            queueMicrotask(() => {
+                refreshQueued = false;
+                if (name === 'reservation_date') load();
+                else picker.manual(reservation.elements.start_time.value, reservation.elements.end_time.value);
+            });
+        }
+        facility.addEventListener('change', load);
         reservation.elements.unit_id.addEventListener('change', () => { if (step === 1) proceed(); });
         reservation.addEventListener('submit', event => {
             if (step !== 1 || !picker.selection || locked()) { event.preventDefault(); event.stopImmediatePropagation(); if (step === 0) proceed(); }
@@ -201,7 +230,7 @@
                 go(1); if (keys.includes('description')) extra.open = true;
             } else if (keys.some(key => ['reservation_date', 'start_time', 'end_time', 'facility_time_slot_id'].includes(key))) { refreshAfterWrite = true; picker.reset(); go(0); }
         });
-        modal.addEventListener('shown.bs.modal', () => { if (!date.value) setDate(today()); load(); });
+        modal.addEventListener('shown.bs.modal', () => { if (!reservation.elements.reservation_date.value) setDate(today()); load(); });
         new MutationObserver(sync).observe(reservation, { attributes: true, attributeFilter: ['data-portal-busy', 'data-resident-uncertain'] });
         go(0);
     }
