@@ -14,19 +14,7 @@
             @endif
         @endforeach
     </div>
-    <details class="finance-more"><summary>همه بخش‌های مالی</summary><div class="finance-menu">
-        @foreach ($financeGroups as $group)
-            @if (array_intersect($group['resources'], $financeVisible))
-                <section><h3>{{ $group['title'] }}</h3>
-                    @foreach ($group['resources'] as $key)
-                        @if (in_array($key, $financeVisible, true))
-                            <a href="{{ $financeUrl($key) }}" @if ($key === $currentResource) aria-current="page" @endif>{{ \App\Support\ManagementPageCatalog::FINANCE_TITLES[$key] ?? config("management_crud.resources.$key.title") }}</a>
-                        @endif
-                    @endforeach
-                </section>
-            @endif
-        @endforeach
-    </div></details>
+
 </nav>
 @once
     @push('styles') @vite('resources/css/finance-workspace.css') @endpush
