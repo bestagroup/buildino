@@ -38,7 +38,7 @@ class StoreWalletTopUpRequest extends FormRequest
 
             'method' => [
                 'required',
-                Rule::enum(PaymentMethod::class),
+                Rule::in([PaymentMethod::Online->value, PaymentMethod::Qr->value]),
             ],
 
             /*

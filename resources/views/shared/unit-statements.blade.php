@@ -51,6 +51,11 @@
                         <div><dt>جمع کل</dt><dd>{{ $money($statement['total']) }} {{ $unitCurrency }}</dd></div><div><dt>پرداخت‌شده</dt><dd>{{ $money($statement['paid']) }} {{ $unitCurrency }}</dd></div><div class="statement-totals__final"><dt>مانده قابل پرداخت</dt><dd>{{ $money($statement['outstanding']) }} {{ $unitCurrency }}</dd></div>
                     </dl>
                     @if(!$manager && $statement['outstanding'] > 0)
+                    <form method="POST" action="{{ route('portal.resident.statements.pay', ['invoice' => $statement['id']]) }}">@csrf
+                        <input type="hidden" name="idempotency_key" value="{{ (string) \Illuminate\Support\Str::uuid() }}">
+                        <div class="statement-actions"><button type="submit" class="ownership-button ownership-button--primary">پرداخت بدهی از درگاه بانکی</button></div>
+                    </form>
+
                     <form method="POST" action="{{ route('portal.resident.statements.settle', ['invoice'=>$statement['id']]) }}" data-statement-settle data-confirm="{{ $statement['title'].' · واحد '.strtr($statement['unit']->unit_number, $digits).' · '.$money($statement['outstanding']).' '.$unitCurrency }}">@csrf<p class="statement-notice statement-notice--error" role="alert" data-settle-error hidden></p><div class="statement-actions"><button type="submit" class="ownership-button ownership-button--primary">تسویه از کیف پول واحد</button></div></form>
                     @endif
                 </div>
@@ -60,21 +65,30 @@
     </section>
     @if($canDeposit)
     <dialog class="statement-dialog" id="statement-deposit-dialog" aria-labelledby="statement-deposit-title" @if($errors->any()) data-reopen @endif>
-        <header class="statement-heading"><h3 id="statement-deposit-title">ثبت واریزی به کیف پول واحد</h3><button type="button" class="ownership-button" data-deposit-close aria-label="بستن ثبت واریزی">×</button></header>
+        <header class="statement-heading"><h3 id="statement-deposit-title">ثبت واریزی در صندوق ساختمان</h3><button type="button" class="ownership-button" data-deposit-close aria-label="بستن ثبت واریزی">×</button></header>
         <form method="POST" enctype="multipart/form-data" action="{{ route('management.unit-deposits', ['unit'=>$units->first()->id, 'glance_embed'=>$embedded ? 1 : null]) }}" data-deposit-form>@csrf
             <input type="hidden" name="idempotency_key" value="{{ old('idempotency_key', (string) \Illuminate\Support\Str::uuid()) }}">
             @if($errors->any())<div class="statement-notice statement-notice--error" role="alert">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
             <div class="statement-form-grid">
+                <label class="ownership-field statement-wide"><span>حساب بانکی ساختمان</span><select name="building_bank_account_id" required><option value="">انتخاب حساب ساختمان</option>@foreach($bankAccounts as $account)<option value="{{ $account->id }}" @selected((int) old('building_bank_account_id', $bankAccounts->count() === 1 ? $account->id : 0) === $account->id)>{{ $account->bank_name }} · {{ $account->account_holder_name }} · {{ $account->account_number ?: $account->iban }}</option>@endforeach</select></label>
+                @if($bankAccounts->isEmpty())<p class="statement-wide">ابتدا حساب بانکی ساختمان را در مرکز عملیات ثبت کنید.</p>@endif
+                <label class="ownership-field statement-wide"><span>صورتحساب یا دوره موردنظر</span><select name="settlement_target" required>@include('shared.fund-settlement-options')</select></label>
+
                 <label class="ownership-field"><span>مبلغ واریزی ({{ $currency($units->first()->floor->block->building) }}) <b aria-hidden="true">*</b></span><input name="amount" inputmode="numeric" data-number-input value="{{ old('amount') }}" required min="1" max="999999999999" aria-required="true"></label>
                 <label class="ownership-field"><span>شماره رسید / پیگیری <b aria-hidden="true">*</b></span><input name="reference" maxlength="100" value="{{ old('reference') }}" required aria-required="true"></label>
                 <label class="ownership-field statement-wide"><span>سند واریز <b aria-hidden="true">*</b></span><input type="file" name="receipt" accept=".pdf,.jpg,.jpeg,.png" required aria-describedby="statement-receipt-help"><small id="statement-receipt-help">تصویر یا PDF؛ حداکثر ۵ مگابایت</small></label>
                 <label class="ownership-field statement-wide"><span>توضیحات</span><textarea name="description" maxlength="2000" rows="3">{{ old('description') }}</textarea></label>
-            </div><footer class="statement-actions"><button type="button" class="ownership-button" data-deposit-close>انصراف</button><button class="ownership-button ownership-button--primary" type="submit">ثبت واریزی و افزایش موجودی واحد</button></footer>
+            </div><footer class="statement-actions"><button type="button" class="ownership-button" data-deposit-close>انصراف</button><button class="ownership-button ownership-button--primary" type="submit">ثبت واریزی و کسر بدهی انتخاب‌شده</button></footer>
         </form>
     </dialog>
     @endif
+    @if($manager && $fundDeposits->isNotEmpty())
+    <section class="statement-panel"><h3>سوابق صندوق و تسویه بدهی واحد</h3><div class="statement-deposits">
+        @foreach($fundDeposits as $document)<article><strong>{{ $money($document->amount) }} {{ $document->currency === 'IRT' ? 'تومان' : 'ریال' }}</strong><span>{{ $document->direction === 'receipt' ? 'دریافت' : 'پرداخت' }} · {{ $document->document_number }}</span><span>{{ $document->chargePeriod?->title ?: $document->invoice?->invoice_number }}</span><small>{{ \Morilog\Jalali\Jalalian::fromCarbon($document->created_at)->format('Y/m/d H:i') }}</small>@if($document->file_id)<a href="{{ route('management.fund-cash.image', $document) }}">دریافت سند</a>@endif</article>@endforeach
+    </div></section>
+    @endif
     @if($manager && $deposits->isNotEmpty())
-    <section class="statement-panel"><header class="statement-heading"><h3>سوابق افزایش موجودی واحد</h3></header><div class="statement-deposits">
+    <section class="statement-panel"><header class="statement-heading"><h3>سوابق قدیمی افزایش موجودی واحد</h3></header><div class="statement-deposits">
         @foreach($deposits as $deposit)<article><div><strong>{{ $money($deposit->amount) }} {{ $currency($units->first()->floor->block->building) }}</strong><small>{{ $deposit->credited_at ? strtr(\Morilog\Jalali\Jalalian::fromCarbon($deposit->credited_at)->format('Y/m/d H:i'), $digits) : '—' }}</small></div><p>{{ $deposit->payment?->description }}</p><span>{{ $deposit->status === \App\Enums\WalletTopUpStatus::Credited ? 'ثبت‌شده' : 'در انتظار تأیید' }}</span><div>@foreach($deposit->payment?->fileRelations ?? [] as $relation)@if($relation->file)<a class="ownership-button" href="{{ route('api.v1.files.download', $relation->file) }}" target="_blank" rel="noopener">مشاهده سند</a>@endif @endforeach</div></article>@endforeach
     </div></section>
     @endif

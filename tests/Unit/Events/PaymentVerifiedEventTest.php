@@ -7,14 +7,16 @@ use App\Enums\PaymentMethod;
 use App\Events\PaymentVerified;
 use App\Models\UnitInvoice;
 use App\Services\PaymentService;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Tests\Support\CreatesBuildingDomainData;
+use Tests\Support\VerifiesGatewayPayments;
 use Tests\TestCase;
 
 class PaymentVerifiedEventTest extends TestCase
 {
-    use DatabaseMigrations, CreatesBuildingDomainData;
+    use CreatesBuildingDomainData, RefreshDatabase;
+    use VerifiesGatewayPayments;
 
     public function test_payment_verification_dispatches_domain_event(): void
     {
@@ -60,20 +62,19 @@ class PaymentVerifiedEventTest extends TestCase
             $user,
             [
                 'amount' => 100000,
-                'method' => PaymentMethod::Manual,
+                'method' => PaymentMethod::Online,
                 'description' => 'Payment event test',
             ]
         );
 
-        $service->verify(
+        $this->verifyGatewayPayment(
             $payment,
             $user
         );
 
         Event::assertDispatched(
             PaymentVerified::class,
-            fn (PaymentVerified $event): bool =>
-                $event->payment->is($payment)
+            fn (PaymentVerified $event): bool => $event->payment->is($payment)
         );
 
         $this->assertDatabaseHas(

@@ -2,6 +2,7 @@
 
 namespace App\Services\Wallet;
 
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\WalletTopUpStatus;
 use App\Enums\WalletTransferType;
@@ -21,8 +22,7 @@ final class WalletTopUpService
     public function __construct(
         private readonly WalletService $wallets,
         private readonly WalletOutstandingRetryService $retry
-    ) {
-    }
+    ) {}
 
     public function create(
         Building $building,
@@ -30,6 +30,13 @@ final class WalletTopUpService
         Model $target,
         array $data
     ): WalletTopUp {
+        $method = $data['method'] instanceof PaymentMethod ? $data['method'] : PaymentMethod::tryFrom($data['method']);
+        if (! in_array($method, [PaymentMethod::Online, PaymentMethod::Qr], true)) {
+            throw ValidationException::withMessages(['method' => 'افزایش موجودی کیف پول فقط از طریق درگاه بانکی مجاز است.']);
+        }
+        if ((int) $data['amount'] <= 0) {
+            throw ValidationException::withMessages(['amount' => 'مبلغ باید مثبت باشد.']);
+        }
         $this->validateTarget(
             $building,
             $payer,
@@ -97,7 +104,7 @@ final class WalletTopUpService
                 'authority' => null,
                 'request_payload' => [
                     'purpose' => 'wallet_topup',
-                    'collect_outstanding' => $data['collect_outstanding'] ?? true,
+                    'collect_outstanding' => $data['collect_outstanding'] ?? false,
                     'target_type' => $target->getMorphClass(),
                     'target_id' => $target->getKey(),
                     'wallet_id' => $wallet->getKey(),
@@ -148,8 +155,7 @@ final class WalletTopUpService
                 !== WalletTopUpStatus::Pending
             ) {
                 throw ValidationException::withMessages([
-                    'wallet_topup' =>
-                        'Wallet top-up cannot be credited in its current status.',
+                    'wallet_topup' => 'Wallet top-up cannot be credited in its current status.',
                 ]);
             }
 
@@ -161,8 +167,7 @@ final class WalletTopUpService
                     !== strtoupper($topUp->currency)
             ) {
                 throw ValidationException::withMessages([
-                    'wallet_topup' =>
-                        'Wallet top-up does not match its external payment.',
+                    'wallet_topup' => 'Wallet top-up does not match its external payment.',
                 ]);
             }
 
@@ -179,8 +184,7 @@ final class WalletTopUpService
                     !== (int) $topUp->target_id
             ) {
                 throw ValidationException::withMessages([
-                    'wallet' =>
-                        'Target wallet owner does not match the top-up target.',
+                    'wallet' => 'Target wallet owner does not match the top-up target.',
                 ]);
             }
 
@@ -245,8 +249,7 @@ final class WalletTopUpService
         if ($target instanceof User) {
             if ((int) $target->getKey() !== (int) $payer->getKey()) {
                 throw ValidationException::withMessages([
-                    'target' =>
-                        'A user may only top up their own personal wallet.',
+                    'target' => 'A user may only top up their own personal wallet.',
                 ]);
             }
 
@@ -263,8 +266,7 @@ final class WalletTopUpService
                 !== (int) $building->getKey()
             ) {
                 throw ValidationException::withMessages([
-                    'unit_id' =>
-                        'Target unit does not belong to this building.',
+                    'unit_id' => 'Target unit does not belong to this building.',
                 ]);
             }
 
@@ -272,8 +274,7 @@ final class WalletTopUpService
         }
 
         throw ValidationException::withMessages([
-            'target' =>
-                'Only user and unit wallets may receive external top-ups.',
+            'target' => 'Only user and unit wallets may receive external top-ups.',
         ]);
     }
 
@@ -308,8 +309,7 @@ final class WalletTopUpService
                 !== (int) $target->getKey()
         ) {
             throw ValidationException::withMessages([
-                'idempotency_key' =>
-                    'This idempotency key is already used by another payment request.',
+                'idempotency_key' => 'This idempotency key is already used by another payment request.',
             ]);
         }
 

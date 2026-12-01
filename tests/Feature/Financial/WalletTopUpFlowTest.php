@@ -14,17 +14,18 @@ use App\Models\ChargePeriod;
 use App\Models\UnitChargeSetting;
 use App\Models\UnitInvoice;
 use App\Models\UnitOccupancy;
-use App\Services\PaymentService;
 use App\Services\Wallet\WalletService;
 use App\Services\Wallet\WalletTopUpService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\CreatesBuildingDomainData;
+use Tests\Support\VerifiesGatewayPayments;
 use Tests\TestCase;
 
 class WalletTopUpFlowTest extends TestCase
 {
-    use RefreshDatabase;
     use CreatesBuildingDomainData;
+    use RefreshDatabase;
+    use VerifiesGatewayPayments;
 
     public function test_verified_external_payment_credits_unit_wallet_once_and_auto_collects_charge_debt(): void
     {
@@ -48,15 +49,15 @@ class WalletTopUpFlowTest extends TestCase
                 [
                     'amount' => 500_000,
                     'method' => PaymentMethod::Online,
+                    'collect_outstanding' => true,
                     'gateway' => 'test-gateway',
-                    'idempotency_key' =>
-                        'unit-topup-verify-once',
+                    'idempotency_key' => 'unit-topup-verify-once',
                 ]
             );
 
         $payment = $topUp->payment()->firstOrFail();
 
-        app(PaymentService::class)->verify(
+        $this->verifyGatewayPayment(
             $payment,
             $payer
         );
@@ -111,7 +112,7 @@ class WalletTopUpFlowTest extends TestCase
          * Verification is idempotent:
          * no second top-up credit and no second invoice settlement.
          */
-        app(PaymentService::class)->verify(
+        $this->verifyGatewayPayment(
             $payment->fresh(),
             $payer
         );
@@ -134,8 +135,7 @@ class WalletTopUpFlowTest extends TestCase
         $this->assertDatabaseHas(
             'wallet_transfers',
             [
-                'idempotency_key' =>
-                    "external-payment:{$payment->id}:wallet-topup",
+                'idempotency_key' => "external-payment:{$payment->id}:wallet-topup",
                 'amount' => 500_000,
                 'type' => 'topup',
             ]
@@ -150,8 +150,7 @@ class WalletTopUpFlowTest extends TestCase
         UnitOccupancy::query()->create([
             'unit_id' => $graph['unit']->id,
             'user_id' => $payer->id,
-            'occupancy_type' =>
-                OccupancyType::Resident,
+            'occupancy_type' => OccupancyType::Resident,
             'starts_at' => now()->toDateString(),
             'is_primary' => true,
             'is_active' => true,
@@ -159,8 +158,7 @@ class WalletTopUpFlowTest extends TestCase
 
         UnitChargeSetting::query()->create([
             'unit_id' => $graph['unit']->id,
-            'payer_source' =>
-                UnitChargePayerSource::UserWallet,
+            'payer_source' => UnitChargePayerSource::UserWallet,
             'payer_user_id' => $payer->id,
             'auto_collect' => true,
             'allow_partial' => true,
@@ -183,13 +181,13 @@ class WalletTopUpFlowTest extends TestCase
                 [
                     'amount' => 200_000,
                     'method' => PaymentMethod::Online,
+                    'collect_outstanding' => true,
                     'gateway' => 'test-gateway',
-                    'idempotency_key' =>
-                        'user-topup-partial-charge',
+                    'idempotency_key' => 'user-topup-partial-charge',
                 ]
             );
 
-        app(PaymentService::class)->verify(
+        $this->verifyGatewayPayment(
             $topUp->payment()->firstOrFail(),
             $payer
         );
@@ -260,9 +258,9 @@ class WalletTopUpFlowTest extends TestCase
         $data = [
             'amount' => 150_000,
             'method' => PaymentMethod::Online,
+            'collect_outstanding' => true,
             'gateway' => 'test-gateway',
-            'idempotency_key' =>
-                'same-wallet-topup-request',
+            'idempotency_key' => 'same-wallet-topup-request',
         ];
 
         $first = $service->create(
@@ -330,8 +328,7 @@ class WalletTopUpFlowTest extends TestCase
             'building_id' => $graph['building']->id,
             'unit_id' => $graph['unit']->id,
             'charge_period_id' => $period->id,
-            'invoice_number' =>
-                'TOPUP-INV-'.str()->random(10),
+            'invoice_number' => 'TOPUP-INV-'.str()->random(10),
             'issue_date' => now()->toDateString(),
             'due_date' => '2026-09-10',
             'period_start' => '2026-08-01',

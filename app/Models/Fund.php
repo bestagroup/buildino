@@ -15,6 +15,8 @@ class Fund extends Model
 
     protected $fillable = [
         'building_id',
+        'system_key',
+        'building_bank_account_id',
         'financial_account_id',
         'title',
         'is_active',

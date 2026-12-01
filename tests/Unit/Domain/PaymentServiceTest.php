@@ -9,13 +9,18 @@ use App\Models\Payment;
 use App\Models\PaymentAllocation;
 use App\Models\UnitInvoice;
 use App\Services\PaymentService;
+use App\Services\Wallet\WalletService;
+use App\Services\Wallet\WalletTopUpService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Tests\Support\CreatesBuildingDomainData;
+use Tests\Support\VerifiesGatewayPayments;
 use Tests\TestCase;
 
 class PaymentServiceTest extends TestCase
 {
-    use RefreshDatabase, CreatesBuildingDomainData;
+    use CreatesBuildingDomainData, RefreshDatabase;
+    use VerifiesGatewayPayments;
 
     public function test_verified_payment_updates_allocated_invoice(): void
     {
@@ -41,7 +46,7 @@ class PaymentServiceTest extends TestCase
             'payment_number' => 'PAY-1',
             'amount' => 120000,
             'currency' => 'IRR',
-            'method' => PaymentMethod::Manual,
+            'method' => PaymentMethod::Online,
             'status' => PaymentStatus::Pending,
         ]);
 
@@ -52,7 +57,7 @@ class PaymentServiceTest extends TestCase
             'amount' => 120000,
         ]);
 
-        app(PaymentService::class)->verify($payment, $user);
+        $this->verifyGatewayPayment($payment, $user);
 
         $invoice->refresh();
         $payment->refresh();
@@ -87,7 +92,7 @@ class PaymentServiceTest extends TestCase
             'payment_number' => 'PAY-2',
             'amount' => 100000,
             'currency' => 'IRR',
-            'method' => PaymentMethod::Manual,
+            'method' => PaymentMethod::Online,
             'status' => PaymentStatus::Pending,
         ]);
 
@@ -99,10 +104,40 @@ class PaymentServiceTest extends TestCase
         ]);
 
         $service = app(PaymentService::class);
-        $service->verify($payment, $user);
-        $service->verify($payment->fresh(), $user);
+        $this->verifyGatewayPayment($payment, $user);
+        $this->verifyGatewayPayment($payment->fresh(), $user);
 
         $this->assertSame(100000, $invoice->fresh()->paid_amount);
         $this->assertSame(InvoiceStatus::Paid, $invoice->fresh()->status);
+    }
+
+    public function test_manual_verification_cannot_credit_an_online_wallet_topup(): void
+    {
+        $graph = $this->createBuildingGraph();
+        $payer = $this->createUser();
+        $topup = app(WalletTopUpService::class)->create($graph['building'], $payer, $graph['unit'], [
+            'amount' => 1000, 'method' => 'online', 'idempotency_key' => 'manual-forbidden',
+        ]);
+        try {
+            app(PaymentService::class)->verify($topup->payment, $payer);
+            $this->fail('Manual top-up confirmation was accepted');
+        } catch (ValidationException) {
+            $this->assertSame(0, $topup->wallet->fresh()->balance);
+            $this->assertSame(PaymentStatus::Pending, $topup->payment->fresh()->status);
+        }
+        $this->verifyGatewayPayment($topup->payment, $payer);
+        $this->assertSame(1000, $topup->wallet->fresh()->balance);
+        $this->assertNull($topup->fresh()->retry_attempted_at);
+        $this->assertSame(0, app(WalletService::class)->walletFor($graph['building'])->balance);
+    }
+
+    public function test_cash_cannot_be_submitted_as_a_wallet_topup(): void
+    {
+        $graph = $this->createBuildingGraph();
+        $payer = $this->createUser();
+        $this->expectException(ValidationException::class);
+        app(WalletTopUpService::class)->create($graph['building'], $payer, $graph['unit'], [
+            'amount' => 1000, 'method' => 'bank_transfer', 'idempotency_key' => 'cash-forbidden',
+        ]);
     }
 }

@@ -217,6 +217,7 @@ Route::middleware([
         Route::get('/wallet-cash', [\App\Http\Controllers\Web\WalletCashController::class, 'index'])->name('wallet-cash.index');
         Route::post('/wallet-cash/{building}', [\App\Http\Controllers\Web\WalletCashController::class, 'store'])->middleware('throttle:api-v1')->name('wallet-cash.store');
         Route::get('/wallet-cash-documents/{document}/image', [\App\Http\Controllers\Web\WalletCashController::class, 'image'])->name('wallet-cash.image');
+        Route::get('/fund-cash-documents/{document}/image', [\App\Http\Controllers\Web\WalletCashController::class, 'fundImage'])->name('fund-cash.image');
 
         Route::get('/at-a-glance', \App\Http\Controllers\Web\BuildingAtGlanceController::class)
             ->name('at-a-glance');
@@ -478,6 +479,7 @@ Route::post(
     ->name('portal.login.otp.verify');
 
 Route::post('/portal/resident/statements/{invoice}/settle', [\App\Http\Controllers\Web\UnitStatementController::class, 'settle'])->middleware([EnsurePortalWebAccess::class.':resident', 'throttle:api-v1'])->name('portal.resident.statements.settle');
+Route::post('/portal/resident/statements/{invoice}/pay', [\App\Http\Controllers\Web\UnitStatementController::class, 'pay'])->middleware([EnsurePortalWebAccess::class.':resident', 'throttle:api-v1'])->name('portal.resident.statements.pay');
 
 Route::prefix('portal')
     ->name('portal.')

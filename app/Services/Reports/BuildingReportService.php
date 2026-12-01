@@ -136,13 +136,8 @@ final class BuildingReportService
                 'building_id',
                 $building->getKey()
             )
-            ->whereBetween(
-                'issue_date',
-                [
-                    $period['from']->toDateString(),
-                    $period['to']->toDateString(),
-                ]
-            )
+            ->whereDate('issue_date', '>=', $period['from']->toDateString())
+            ->whereDate('issue_date', '<=', $period['to']->toDateString())
             ->whereNotIn(
                 'status',
                 [

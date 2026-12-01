@@ -13,11 +13,13 @@ use App\Services\Web\PortalDashboardService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Tests\Support\CreatesChargePeriodScenario;
+use Tests\Support\VerifiesGatewayPayments;
 use Tests\TestCase;
 
 final class InvoiceCreditServiceTest extends TestCase
 {
     use CreatesChargePeriodScenario, RefreshDatabase;
+    use VerifiesGatewayPayments;
 
     private function manual(array $graph, $actor, int $amount, bool $issue = true): UnitInvoice
     {
@@ -88,7 +90,7 @@ final class InvoiceCreditServiceTest extends TestCase
         [$graph, $actor] = $this->chargePeriodScenario();
         $debit = $this->manual($graph, $actor, 300000);
         app(PaymentService::class)->createForInvoice($debit, $actor, [
-            'amount' => 100000, 'method' => 'bank_transfer', 'idempotency_key' => 'credit-reservation',
+            'amount' => 100000, 'method' => 'online', 'idempotency_key' => 'credit-reservation',
         ]);
         $credit = $this->manual($graph, $actor, -200000, false);
         try {
@@ -128,16 +130,16 @@ final class InvoiceCreditServiceTest extends TestCase
         $this->assertFalse($validator->fails());
     }
 
-    public function test_cash_payment_after_credit_settles_only_the_net_due(): void
+    public function test_gateway_payment_after_credit_settles_only_the_net_due(): void
     {
         [$graph, $actor] = $this->chargePeriodScenario();
         $debit = $this->manual($graph, $actor, 300000);
         $this->manual($graph, $actor, -200000);
         $payments = app(PaymentService::class);
         $payment = $payments->createForInvoice($debit->fresh(), $actor, [
-            'amount' => 100000, 'method' => 'bank_transfer', 'idempotency_key' => 'net-credit-payment',
+            'amount' => 100000, 'method' => 'online', 'idempotency_key' => 'net-credit-payment',
         ]);
-        $payments->verify($payment, $actor);
+        $this->verifyGatewayPayment($payment, $actor);
         app(InvoiceService::class)->recalculate($debit);
         $this->assertSame(100000, $debit->fresh()->paid_amount);
         $this->assertSame(0, $debit->fresh()->outstanding_amount);

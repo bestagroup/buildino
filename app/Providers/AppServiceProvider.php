@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\Building;
 use App\Models\Unit;
 use App\Models\User;
+use App\Observers\ProvisionBuildingCashFundObserver;
 use App\Observers\ProvisionExpenseCategoriesObserver;
 use App\Observers\ProvisionSubscriptionObserver;
 use App\Observers\ProvisionWalletObserver;
@@ -39,6 +40,7 @@ class AppServiceProvider extends ServiceProvider
         User::observe(ProvisionWalletObserver::class);
         Unit::observe(ProvisionWalletObserver::class);
         Building::observe(ProvisionWalletObserver::class);
+        Building::observe(ProvisionBuildingCashFundObserver::class);
         Building::observe(ProvisionSubscriptionObserver::class);
         Building::observe(ProvisionExpenseCategoriesObserver::class);
 

@@ -2,18 +2,24 @@
 
 namespace Tests\Feature\Financial;
 
+use App\Contracts\FileScanner;
+use App\Enums\FileScanStatus;
 use App\Enums\WalletTransferType;
+use App\Models\BuildingBankAccount;
 use App\Models\BuildingChargePolicy;
 use App\Models\ChargePeriod;
 use App\Models\FileRelation;
+use App\Models\FundCashDocument;
 use App\Models\InvoiceWalletSettlement;
 use App\Models\Payment;
+use App\Models\PaymentTransaction;
 use App\Models\UnitInvoice;
 use App\Models\UnitOwnership;
 use App\Models\User;
 use App\Models\WalletTopUp;
 use App\Services\InvoiceCreditService;
 use App\Services\MonthlyUnitStatementService;
+use App\Services\Payments\PaymentGatewayVerificationService;
 use App\Services\Wallet\WalletService;
 use Database\Seeders\AccessScenarioSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -21,11 +27,13 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Tests\Support\VerifiesGatewayPayments;
 use Tests\TestCase;
 
 class MonthlyUnitStatementTest extends TestCase
 {
     use RefreshDatabase;
+    use VerifiesGatewayPayments;
 
     private function scenario(): array
     {
@@ -34,6 +42,7 @@ class MonthlyUnitStatementTest extends TestCase
         $manager = User::where('email', 'role.building@buildino.local')->firstOrFail();
         $unit = UnitOwnership::where('user_id', $owner->id)->firstOrFail()->unit;
         $building = $unit->floor->block->building;
+        BuildingBankAccount::create(['building_id' => $building->id, 'account_holder_name' => 'Building', 'iban' => 'IR'.str_repeat('1', 24), 'is_active' => true]);
         $period = ChargePeriod::create(['building_id' => $building->id, 'title' => 'مهر ۱۴۰۵', 'period_start' => '2026-09-23', 'period_end' => '2026-10-22', 'due_date' => '2026-10-25', 'status' => 'issued', 'created_by' => $manager->id]);
 
         return [$owner, $manager, $unit, $building, $period];
@@ -145,16 +154,19 @@ class MonthlyUnitStatementTest extends TestCase
 
     public function test_rejected_receipt_rolls_back_wallet_credit_and_payment(): void
     {
-        [$owner, $manager, $unit, $building] = $this->scenario();
+        [$owner, $manager, $unit, $building, $period] = $this->scenario();
+        $invoice = $this->invoice($unit, $building, $period, 1000);
         Storage::fake('private');
-        $this->mock(\App\Contracts\FileScanner::class, function ($mock) {
-            $mock->shouldReceive('scan')->once()->andReturn(\App\Enums\FileScanStatus::Infected);
+        $this->mock(FileScanner::class, function ($mock) {
+            $mock->shouldReceive('scan')->once()->andReturn(FileScanStatus::Infected);
         });
         $this->actingAs($manager)->post(route('management.unit-deposits', $unit), [
+            'building_bank_account_id' => BuildingBankAccount::where('building_id', $building->id)->value('id'),
+            'settlement_target' => 'invoice:'.$invoice->id,
             'amount' => 1000, 'reference' => 'REJECTED', 'idempotency_key' => (string) Str::uuid(),
             'receipt' => UploadedFile::fake()->createWithContent('receipt.pdf', "%PDF-1.4\n%%EOF"),
         ])->assertSessionHasErrors('file');
-        $this->assertSame(0, \App\Models\WalletTopUp::count());
+        $this->assertSame(0, WalletTopUp::count());
         $this->assertSame(0, app(WalletService::class)->walletFor($unit)->balance);
         $this->assertSame([], Storage::disk('private')->allFiles());
     }
@@ -167,7 +179,7 @@ class MonthlyUnitStatementTest extends TestCase
         BuildingChargePolicy::updateOrCreate(['building_id' => $building->id], ['mode' => 'fixed', 'is_active' => true, 'auto_collect' => true, 'allow_partial' => true, 'fixed_monthly_amount' => 1000]);
         $destination = app(WalletService::class)->walletFor($building);
         $buildingBalance = $destination->balance;
-        $data = ['amount' => 4500, 'reference' => 'BANK-TEST-123', 'idempotency_key' => (string) Str::uuid(), 'receipt' => UploadedFile::fake()->createWithContent('receipt.pdf', "%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n%%EOF")];
+        $data = ['building_bank_account_id' => BuildingBankAccount::where('building_id', $building->id)->value('id'), 'settlement_target' => 'invoice:'.$invoice->id, 'amount' => 600, 'reference' => 'BANK-TEST-123', 'idempotency_key' => (string) Str::uuid(), 'receipt' => UploadedFile::fake()->createWithContent('receipt.pdf', "%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n%%EOF")];
         $url = route('management.unit-deposits', $unit);
         $this->actingAs($owner)->post($url, $data)->assertRedirect();
         $this->actingAs($manager)->post($url, array_diff_key($data, ['receipt' => 1]))->assertStatus(302)->assertSessionHasErrors('receipt');
@@ -175,11 +187,84 @@ class MonthlyUnitStatementTest extends TestCase
         $data['idempotency_key'] = (string) Str::uuid();
         $this->post($url, $data)->assertSessionHasNoErrors()->assertRedirect();
         $data['amount'] = 9000;
-        $this->post($url, $data)->assertSessionHasErrors('idempotency_key');
-        $this->assertSame(4500, app(WalletService::class)->walletFor($unit)->balance);
-        $this->assertSame(1000, $invoice->fresh()->outstanding_amount);
+        $this->post($url, $data)->assertSessionHasErrors('document_number');
+        $this->assertSame(0, app(WalletService::class)->walletFor($unit)->balance);
+        $this->assertSame(400, $invoice->fresh()->outstanding_amount);
         $this->assertSame($buildingBalance, $destination->fresh()->balance);
-        $this->assertSame(1, WalletTopUp::count());
-        $this->assertSame(1, FileRelation::where('purpose', 'unit_wallet_deposit')->count());
+        $this->assertSame(0, WalletTopUp::count());
+        $this->assertSame(1, FundCashDocument::count());
+        $this->assertSame(1, FileRelation::where('purpose', 'like', 'fund_cash_document:%')->count());
+    }
+
+    public function test_direct_gateway_payment_settles_entire_month_and_credits_building_once(): void
+    {
+        [$owner, $manager, $unit, $building, $period] = $this->scenario();
+        $a = $this->invoice($unit, $building, $period, 1000);
+        $b = $this->invoice($unit, $building, $period, 2000, $owner->id);
+        $other = $this->invoice($unit, $building, $period, 4000, $manager->id);
+        config(['payment_gateways.default' => 'fake', 'payment_gateways.gateways.fake.enabled' => true]);
+        $url = route('portal.resident.statements.pay', $a);
+        $this->actingAs($owner)->post($url, ['idempotency_key' => (string) Str::uuid()])->assertRedirect();
+        $payment = Payment::where('description', 'statement:'.$unit->id.':period:'.$period->id)->firstOrFail();
+        $this->assertSame(3000, $payment->amount);
+        $this->assertSame(1000, $a->fresh()->outstanding_amount);
+        // A second click/page reload resumes the same external payment.
+        $this->post($url, ['idempotency_key' => (string) Str::uuid()])->assertRedirect();
+        $this->assertSame(1, Payment::where('description', $payment->description)->count());
+        $this->verifyGatewayPayment($payment, $owner);
+        $this->verifyGatewayPayment($payment->fresh(), $owner);
+        $this->assertSame(0, $a->fresh()->outstanding_amount);
+        $this->assertSame(0, $b->fresh()->outstanding_amount);
+        $this->assertSame(4000, $other->fresh()->outstanding_amount);
+        $this->assertSame(3000, app(WalletService::class)->walletFor($building)->balance);
+        $this->assertSame(0, app(WalletService::class)->walletFor($unit)->balance);
+        $this->assertDatabaseCount('fund_cash_documents', 0);
+        $this->assertDatabaseCount('wallet_transfers', 1);
+    }
+
+    public function test_selected_cash_period_is_partially_paid_without_touching_other_periods(): void
+    {
+        [$owner, $manager, $unit, $building, $period] = $this->scenario();
+        $a = $this->invoice($unit, $building, $period, 1000);
+        $b = $this->invoice($unit, $building, $period, 2000);
+        $next = $period->replicate();
+        $next->fill(['title' => 'آبان', 'period_start' => '2026-10-23', 'period_end' => '2026-11-21'])->save();
+        $c = $this->invoice($unit, $building, $next, 4000);
+        $data = ['uuid' => (string) Str::uuid(), 'building_bank_account_id' => BuildingBankAccount::where('building_id', $building->id)->value('id'),
+            'unit_id' => $unit->id, 'direction' => 'receipt', 'document_number' => 'PERIOD-1', 'amount' => 1500, 'settlement_target' => 'period:'.$period->id];
+        $this->actingAs($manager)->post(route('management.wallet-cash.store', $building), $data)->assertSessionHasNoErrors();
+        $this->assertSame(0, $a->fresh()->outstanding_amount);
+        $this->assertSame(1500, $b->fresh()->outstanding_amount);
+        $this->assertSame(4000, $c->fresh()->outstanding_amount);
+        $this->assertSame(0, app(WalletService::class)->walletFor($building)->balance);
+        $this->assertSame(0, app(WalletService::class)->walletFor($unit)->balance);
+        $this->get(route('management.unit-statements', $unit))->assertOk()->assertSee('PERIOD-1');
+    }
+
+    public function test_pending_gateway_payment_blocks_cash_receipt_and_failed_verification_preserves_balances(): void
+    {
+        [$owner, $manager, $unit, $building, $period] = $this->scenario();
+        $invoice = $this->invoice($unit, $building, $period, 1000);
+        config(['payment_gateways.default' => 'fake', 'payment_gateways.gateways.fake.enabled' => true]);
+        $this->actingAs($owner)->post(route('portal.resident.statements.pay', $invoice), ['idempotency_key' => (string) Str::uuid()])->assertRedirect();
+        $data = ['uuid' => (string) Str::uuid(), 'building_bank_account_id' => BuildingBankAccount::where('building_id', $building->id)->value('id'),
+            'unit_id' => $unit->id, 'direction' => 'receipt', 'document_number' => 'BLOCKED', 'amount' => 1000, 'settlement_target' => 'invoice:'.$invoice->id];
+        $this->actingAs($manager)->post(route('management.wallet-cash.store', $building), $data)->assertSessionHasErrors('settlement_target');
+        $this->assertDatabaseCount('fund_cash_documents', 0);
+        config(['payment_gateways.gateways.fake.verification.amount' => 999]);
+        try {
+            app(PaymentGatewayVerificationService::class)->verify(PaymentTransaction::latest('id')->firstOrFail());
+            $this->fail('Accepted wrong verified amount');
+        } catch (ValidationException) {
+            $this->assertSame(1000, $invoice->fresh()->outstanding_amount);
+            $this->assertSame(0, app(WalletService::class)->walletFor($building)->balance);
+        }
+    }
+
+    public function test_direct_payment_rejects_an_unrelated_resident(): void
+    {
+        [$owner, $manager, $unit, $building, $period] = $this->scenario();
+        $invoice = $this->invoice($unit, $building, $period, 1000);
+        $this->actingAs(User::factory()->create())->post(route('portal.resident.statements.pay', $invoice), ['idempotency_key' => (string) Str::uuid()])->assertForbidden();
     }
 }

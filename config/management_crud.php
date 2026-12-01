@@ -3103,7 +3103,7 @@ return [
                 ]
             ]
         ],
-        'wallet-cash' => ['permission' => 'wallet-cash.manage', 'permission_scope' => 'any', 'group' => 'finance', 'title' => 'دریافت و پرداخت', 'description' => 'ثبت دریافت و پرداخت کیف پول ساختمان یا واحد با سند', 'context' => []],
+        'wallet-cash' => ['permission' => 'wallet-cash.manage', 'permission_scope' => 'any', 'group' => 'finance', 'title' => 'دریافت و پرداخت', 'description' => 'ثبت دریافت و پرداخت خارج از سامانه در صندوق ساختمان و تسویه بدهی واحد', 'context' => []],
         'wallet-payouts' => [
         'permission' => 'wallet-payouts.view',
         'permission_scope' => 'any',
