@@ -209,6 +209,20 @@ class SmsTemplateContractTest extends TestCase
         Http::assertSent(fn ($request) => $request['template'] === 'future-template' && $request['param1'] === 'INV-1234' && $request['param2'] === '250000');
     }
 
+    public function test_uncertain_sms_is_not_replayed_for_the_same_notification(): void
+    {
+        $this->mock(SmsSender::class, fn ($mock) => $mock->shouldReceive('send')->once()
+            ->andThrow(new \App\Services\Notifications\SmsTransportException(false, 'Unknown outcome')));
+        $user = User::factory()->create(['mobile' => '09121111111', 'is_active' => true, 'is_blocked' => false]);
+        $message = new NotificationMessage('auth.otp', 'OTP', 'Verification', ['sms_parameters' => ['param1' => '001234']]);
+        $service = app(UserNotificationService::class);
+        try { $service->send($user, $message, 'sms', 'uncertain-sms'); $this->fail('Expected uncertain outcome'); }
+        catch (\App\Services\Notifications\SmsTransportException) {}
+        $this->assertDatabaseHas('notification_logs', ['idempotency_key' => 'uncertain-sms', 'status' => 'unknown']);
+        $log = $service->send($user, $message, 'sms', 'uncertain-sms');
+        $this->assertSame(\App\Enums\NotificationStatus::Unknown, $log->status);
+    }
+
     public function test_log_provider_does_not_record_codes_or_personal_parameters(): void
     {
         Log::spy();

@@ -62,8 +62,8 @@ class UserNotificationService
         }
 
         // Unconfigured Ghasedak purposes are not sent and must not be marked sent.
-        if ($channel === 'sms' && config('notifications.sms_provider') === 'ghasedak'
-            && ! app(SmsTemplateRegistry::class)->configured($notification->type)) {
+        if ($channel === 'sms' && in_array(config('notifications.sms_provider'), ['ghasedak', 'melipayamak', 'failover'], true)
+            && ! app(SmsTemplateRegistry::class)->available($notification->type)) {
             return null;
         }
 
@@ -131,6 +131,8 @@ class UserNotificationService
 
             $log->forceFill([
                 'status' => NotificationStatus::Sent,
+                'provider' => in_array($response['provider'] ?? null, ['melipayamak', 'ghasedak'], true)
+                    ? $response['provider'] : $log->provider,
                 'provider_message_id' =>
                     $this->providerMessageId(
                         $safeResponse
@@ -152,7 +154,8 @@ class UserNotificationService
             report($e);
 
             $log->forceFill([
-                'status' => NotificationStatus::Failed,
+                'status' => $e instanceof SmsTransportException && ! $e->safeToFallback
+                    ? NotificationStatus::Unknown : NotificationStatus::Failed,
                 'failed_at' => now(),
                 'failure_reason' => sprintf(
                     'Notification delivery failed [%s].',
@@ -214,7 +217,8 @@ class UserNotificationService
             throw new \RuntimeException('User has no mobile number.');
         }
 
-        $message = app(SmsTemplateRegistry::class)->configured($notification->type)
+        $message = (app(SmsTemplateRegistry::class)->available($notification->type)
+            || app(SmsTemplateRegistry::class)->configured($notification->type))
             ? new SmsTemplateMessage(
                 $notification->type, $notification->data['sms_parameters'] ?? []
             )

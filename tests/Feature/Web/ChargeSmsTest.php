@@ -54,7 +54,27 @@ class ChargeSmsTest extends TestCase
         $this->postJson($url, ['user_id' => $owner->id])->assertOk()->assertJsonPath('status', 'accepted');
         $this->assertSame(1, ChargeSmsNotice::count());
         $this->assertSame(3000, ChargeSmsNotice::first()->amount);
-        $this->get('/management/operations/charge-sms?building_id='.$period->building_id.'&period_id='.$period->id)->assertOk()->assertSee('پذیرفته‌شده توسط قاصدک');
+        $this->get('/management/operations/charge-sms?building_id='.$period->building_id.'&period_id='.$period->id)->assertOk()->assertSee('پذیرفته‌شده توسط سرویس پیامک');
+    }
+
+    public function test_queued_delivery_claim_is_idempotent_and_stale_messages_expire(): void
+    {
+        [$owner, $manager, $unit, $period] = $this->scenario();
+        $this->invoice($unit, $period, $owner);
+        \Illuminate\Support\Facades\Queue::fake();
+        $this->postJson(route('management.charge-sms.send', $period), ['user_id' => $owner->id])
+            ->assertOk()->assertJsonPath('status', 'queued');
+        $notice = ChargeSmsNotice::firstOrFail();
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\Notifications\SendChargeSmsJob::class);
+        $sender = $this->mock(SmsSender::class, fn ($mock) => $mock->shouldReceive('send')->once()
+            ->andReturn(['accepted' => true, 'provider' => 'melipayamak', 'provider_message_id' => '123456789']));
+        $job = new \App\Jobs\Notifications\SendChargeSmsJob($notice->id);
+        $job->handle($sender);
+        $job->handle($sender);
+        $this->assertSame('accepted', $notice->fresh()->status);
+        $notice->refresh()->update(['status' => 'queued', 'created_at' => now()->subDays(2)]);
+        $job->handle($sender);
+        $this->assertSame('expired', $notice->fresh()->status);
     }
 
     public function test_missing_occupancy_is_reported_without_manual_assignment_form(): void

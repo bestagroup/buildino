@@ -51,9 +51,9 @@
                     if (!response.ok) {
                         status.textContent = [401,419].includes(response.status) ? 'نشست منقضی شده؛ صفحه را تازه کنید.' : response.status === 403 ? 'اجازه ارسال پیامک ندارید.' : response.status === 429 ? 'تعداد درخواست‌ها زیاد است؛ کمی بعد سوابق را بررسی کنید.' : response.status >= 500 ? 'نتیجه نامشخص؛ سوابق را بررسی کنید.' : result.message || 'ارسال انجام نشد؛ سوابق را بررسی کنید.';
                         stop = [401,403,419,429].includes(response.status);
-                    } else if (result.status === 'accepted') { accepted++; status.textContent = 'پذیرفته‌شده توسط قاصدک'; }
+                    } else if (result.status === 'queued') { status.textContent = 'در صف ارسال'; } else if (result.status === 'accepted') { accepted++; status.textContent = 'پذیرفته‌شده توسط سرویس پیامک'; }
                     else if (result.status === 'processing') status.textContent = 'در حال ارسال / نیازمند بررسی';
-                    else status.textContent = 'نتیجه نامشخص؛ بررسی در قاصدک';
+                    else status.textContent = 'نتیجه نامشخص؛ بررسی در پنل پیامک';
                 } catch { status.textContent = 'نتیجه نامشخص؛ سوابق را پس از تازه‌سازی بررسی کنید.'; stop = true; }
                 reviewed++; progress.value = reviewed;
                 summary.textContent = number(reviewed) + ' از ' + number(inputs.length) + ' بررسی شد · ' + number(accepted) + ' درخواست پذیرفته‌شده';

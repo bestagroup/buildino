@@ -22,6 +22,8 @@ class NotificationServiceProvider extends ServiceProvider
             fn () => match ((string) config('notifications.sms_provider', 'log')) {
                 'log' => new LogSmsSender(),
                 'http' => new HttpSmsSender(),
+                'failover' => $this->app->make(\App\Services\Notifications\FailoverSmsSender::class),
+                'melipayamak' => $this->app->make(\App\Services\Notifications\MelipayamakSmsSender::class),
                 'ghasedak' => new GhasedakSmsSender(),
                 default => throw new InvalidArgumentException(
                     'Unsupported SMS provider.'

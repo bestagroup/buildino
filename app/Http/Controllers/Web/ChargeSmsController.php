@@ -25,7 +25,7 @@ final class ChargeSmsController extends Controller
         abort_if($request->filled('period_id') && ! $period, 404);
         $recipients = $period ? $service->recipients($period) : ['rows' => [], 'unresolved' => []];
         $history = $period ? ChargeSmsNotice::where('charge_period_id', $period->id)->with('user')->latest()->get() : collect();
-        $ready = config('notifications.sms_provider') === 'ghasedak' && trim((string) config('notifications.sms_templates.charge.notice.template')) !== '';
+        $ready = app(\App\Services\Notifications\SmsTemplateRegistry::class)->available('charge.notice');
 
         return view('management.charge-sms', compact('buildings', 'building', 'periods', 'period', 'recipients', 'history', 'ready'));
     }

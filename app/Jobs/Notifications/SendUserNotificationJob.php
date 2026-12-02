@@ -13,7 +13,7 @@ class SendUserNotificationJob implements ShouldQueue
     use Queueable;
 
     public int $tries = 5;
-    public int $timeout = 30;
+    public int $timeout = 60;
     public bool $failOnTimeout = true;
 
     public function __construct(
@@ -38,12 +38,15 @@ class SendUserNotificationJob implements ShouldQueue
             return;
         }
 
-        $service->send(
-            $user,
-            $this->notification,
-            $this->channel,
-            $this->idempotencyKey,
-        );
+        try {
+            $service->send($user, $this->notification, $this->channel, $this->idempotencyKey);
+        } catch (\App\Services\Notifications\SmsTransportException $exception) {
+            if (! $exception->safeToFallback) {
+                $this->fail($exception);
+                return;
+            }
+            throw $exception;
+        }
     }
 
     public function tags(): array

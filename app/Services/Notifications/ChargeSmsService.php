@@ -2,7 +2,6 @@
 
 namespace App\Services\Notifications;
 
-use App\Contracts\Notifications\SmsSender;
 use App\Data\Notifications\SmsTemplateMessage;
 use App\Models\ChargePeriod;
 use App\Models\ChargeSmsNotice;
@@ -10,7 +9,6 @@ use App\Models\UnitInvoice;
 use App\Models\User;
 use App\Support\Authorization\PermissionChecker;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 final class ChargeSmsService
@@ -75,8 +73,8 @@ final class ChargeSmsService
     public function send(User $actor, ChargePeriod $period, int $userId): ChargeSmsNotice
     {
         $this->authorize($actor, $period);
-        if (config('notifications.sms_provider') !== 'ghasedak' || ! trim((string) config('notifications.sms_templates.charge.notice.template'))) {
-            throw ValidationException::withMessages(['sms' => 'قالب تأییدشده پیامک شارژ و سرویس قاصدک را ابتدا تنظیم کنید.']);
+        if (! app(SmsTemplateRegistry::class)->available('charge.notice')) {
+            throw ValidationException::withMessages(['sms' => 'قالب تأییدشده پیامک شارژ و سرویس ارسال را ابتدا تنظیم کنید.']);
         }
         // Commit a durable claim BEFORE contacting the provider. Never replay an uncertain request.
         [$notice,$claimed] = DB::transaction(function () use ($actor, $period, $userId) {
@@ -97,24 +95,19 @@ final class ChargeSmsService
                 'param2' => \Morilog\Jalali\Jalalian::fromCarbon($period->period_start)->format('F Y'),
                 'param3' => number_format($row['amount'], 0, '.', ',').' ریال',
             ]);
-            $payload = app(SmsTemplateRegistry::class)->payload($message);
-            $notice = ChargeSmsNotice::create(['building_id' => $period->building_id, 'charge_period_id' => $period->id, 'user_id' => $userId, 'created_by' => $actor->id, 'mobile' => $row['user']->mobile, 'amount' => $row['amount'], 'currency' => $currency, 'invoice_ids' => $row['invoice_ids'], 'parameters' => $message->parameters, 'template' => $payload['template'], 'status' => 'processing']);
+            $registry = app(SmsTemplateRegistry::class);
+            $registry->validate($message);
+            $template = (string) (in_array(config('notifications.sms_provider'), ['melipayamak', 'failover'], true)
+                ? config('notifications.melipayamak.templates.charge.notice')
+                : config('notifications.sms_templates.charge.notice.template'));
+            $notice = ChargeSmsNotice::create(['building_id' => $period->building_id, 'charge_period_id' => $period->id, 'user_id' => $userId, 'created_by' => $actor->id, 'mobile' => $row['user']->mobile, 'amount' => $row['amount'], 'currency' => $currency, 'invoice_ids' => $row['invoice_ids'], 'parameters' => $message->parameters, 'template' => $template, 'status' => 'queued']);
 
             return [$notice, true];
         });
         if (! $claimed) {
             return $notice;
         }
-        try {
-            $result = app(SmsSender::class)->send($notice->mobile, new SmsTemplateMessage('charge.notice', $notice->parameters));
-            if (($result['accepted'] ?? false) !== true) {
-                throw new \RuntimeException('SMS acceptance not confirmed');
-            }
-            $notice->update(['status' => 'accepted', 'provider_message_id' => isset($result['provider_message_id']) ? (string) $result['provider_message_id'] : null, 'sent_at' => now()]);
-        } catch (\Throwable $e) {
-            $notice->update(['status' => 'unknown']);
-            Log::warning('Charge SMS outcome requires provider review',['notice_id' => $notice->id, 'exception_class' => $e::class]);
-        }
+        \App\Jobs\Notifications\SendChargeSmsJob::dispatch($notice->id)->afterCommit();
 
         return $notice->fresh();
     }

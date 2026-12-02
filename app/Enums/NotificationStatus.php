@@ -9,6 +9,7 @@ enum NotificationStatus: string
     case Sent = 'sent';
     case Delivered = 'delivered';
     case Failed = 'failed';
+    case Unknown = 'unknown';
 
     public function label(): string
     {
@@ -18,6 +19,7 @@ enum NotificationStatus: string
             self::Sent => 'Sent',
             self::Delivered => 'Delivered',
             self::Failed => 'Failed',
+            self::Unknown => 'Unknown',
         };
     }
 

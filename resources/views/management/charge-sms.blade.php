@@ -9,14 +9,14 @@
 @php
     $digits = ['0'=>'۰','1'=>'۱','2'=>'۲','3'=>'۳','4'=>'۴','5'=>'۵','6'=>'۶','7'=>'۷','8'=>'۸','9'=>'۹',','=>'٬'];
     $number = fn ($value) => strtr(number_format((int) $value), $digits);
-    $sendLabels = ['accepted'=>'پذیرفته‌شده توسط قاصدک','processing'=>'در حال ارسال / نیازمند بررسی','unknown'=>'نتیجه نامشخص؛ بررسی در قاصدک'];
+    $sendLabels = ['queued'=>'در صف ارسال','expired'=>'منقضی‌شده','failed'=>'ارسال ناموفق','accepted'=>'پذیرفته‌شده توسط سرویس پیامک','processing'=>'در حال ارسال / نیازمند بررسی','unknown'=>'نتیجه نامشخص؛ بررسی در پنل پیامک'];
 @endphp
 <div class="ownership-page sms-page" data-charge-sms-page>
     @include('management.partials.finance-navigation', ['currentResource'=>'charge-sms'])
     <header class="ownership-hero"><div class="ownership-hero__icon">@include('management.partials.icon', ['name'=>'message','size'=>26])</div><div><h2>ارسال پیامک شارژ دوره</h2><p>انتخاب دوره، بررسی مخاطبان و ارسال پیامک</p></div></header>
     @if(session('status'))<p class="ownership-alert ownership-alert--success" role="status">{{ session('status') }}</p>@endif
     @if($errors->any())<p class="ownership-alert ownership-alert--error" role="alert">{{ $errors->first() }}</p>@endif
-    @if(!$ready)<p class="ownership-alert" role="status">ارسال تا تنظیم قالب تأییدشده پیامک شارژ در قاصدک غیرفعال است.</p>@endif
+    @if(!$ready)<p class="ownership-alert" role="status">ارسال تا تنظیم قالب تأییدشده پیامک شارژ در سرویس پیامک غیرفعال است.</p>@endif
     <section class="ownership-card" aria-labelledby="sms-period-title">
         <header class="ownership-card__heading"><h3 id="sms-period-title">ساختمان و دوره</h3></header>
         <form method="GET" class="sms-location" data-sms-location>
@@ -49,7 +49,7 @@
         </section>
         <section class="ownership-card" aria-labelledby="sms-history-title"><header class="ownership-card__heading ownership-card__heading--split"><div><h3 id="sms-history-title">سوابق ارسال دوره</h3><span class="sms-muted">{{ $number($history->count()) }} درخواست ثبت‌شده</span></div><a class="ownership-button" href="{{ request()->fullUrl() }}">به‌روزرسانی سوابق</a></header>
             <div class="sms-history">@forelse($history as $notice)<article><div><strong>{{ $notice->user?->first_name }} {{ $notice->user?->last_name }}</strong><bdi>{{ strtr($notice->mobile, $digits) }}</bdi></div><div><small>مبلغ زمان ارسال</small><strong>{{ $number($notice->amount) }} {{ $notice->currency === 'IRT' ? 'تومان' : 'ریال' }}</strong></div><div><small>تاریخ درخواست</small><time>{{ strtr(\Morilog\Jalali\Jalalian::fromCarbon($notice->created_at)->format('Y/m/d H:i'), $digits) }}</time></div><div><small>تاریخ پذیرش</small><time>{{ $notice->sent_at ? strtr(\Morilog\Jalali\Jalalian::fromCarbon($notice->sent_at)->format('Y/m/d H:i'), $digits) : '—' }}</time></div><span class="sms-recipient__status">{{ $sendLabels[$notice->status] ?? 'نیازمند بررسی' }}</span></article>@empty<p class="ownership-empty">ارسالی ثبت نشده است.</p>@endforelse</div>
-            <details class="sms-guide"><summary>وضعیت ارسال چه معنایی دارد؟</summary><p>پذیرش توسط قاصدک به معنی تحویل قطعی به گوشی نیست. درخواست با نتیجه نامشخص یا در حال پردازش، برای جلوگیری از پیام تکراری خودکار تکرار نمی‌شود.</p></details>
+            <details class="sms-guide"><summary>وضعیت ارسال چه معنایی دارد؟</summary><p>پذیرش توسط سرویس پیامک به معنی تحویل قطعی به گوشی نیست. درخواست با نتیجه نامشخص یا در حال پردازش، برای جلوگیری از پیام تکراری خودکار تکرار نمی‌شود.</p></details>
         </section>
     @else<section class="ownership-card ownership-empty">{{ $building ? 'دوره شارژ را انتخاب کنید تا مخاطبان و سوابق آن نمایش داده شوند.' : 'ابتدا ساختمان و سپس دوره شارژ را انتخاب کنید.' }}</section>@endif
 </div>

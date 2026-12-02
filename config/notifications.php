@@ -9,6 +9,21 @@ return [
     ),
 
     'sms_provider' => env('SMS_PROVIDER', 'log'),
+    'melipayamak' => [
+        'username' => env('MELIPAYAMAK_USERNAME'),
+        'password' => env('MELIPAYAMAK_PASSWORD'),
+        'templates' => [
+            'auth' => ['otp' => env('MELIPAYAMAK_BODY_ID_AUTH_OTP', 604158)],
+            'unit' => ['invitation' => env('MELIPAYAMAK_BODY_ID_UNIT_INVITATION', 604154)],
+            'charge' => ['notice' => env('MELIPAYAMAK_BODY_ID_CHARGE_NOTICE', 604116)],
+        ],
+    ],
+    'failover' => [
+        'primary_per_minute' => (int) env('SMS_PRIMARY_PER_MINUTE', 60),
+        'fallback_per_minute' => (int) env('SMS_FALLBACK_PER_MINUTE', 60),
+        'cooldown_seconds' => (int) env('SMS_CIRCUIT_COOLDOWN_SECONDS', 60),
+        'on_ambiguous' => (bool) env('SMS_FAILOVER_ON_AMBIGUOUS', false),
+    ],
     'push_provider' => env('PUSH_PROVIDER', 'log'),
 
     /*
