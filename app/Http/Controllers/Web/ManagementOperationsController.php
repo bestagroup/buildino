@@ -112,6 +112,10 @@ class ManagementOperationsController extends Controller
             $configuration
         );
 
+        if ($resource === 'subscriptions') {
+            return redirect()->route('management.subscriptions.index');
+        }
+
         if ($resource === 'charge-sms') {
             return app(ChargeSmsController::class)->index(request(), app(\App\Services\Notifications\ChargeSmsService::class));
         }

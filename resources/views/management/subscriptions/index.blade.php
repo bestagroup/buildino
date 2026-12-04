@@ -18,7 +18,8 @@
     <div class="subscription-grid">
         @forelse ($buildings as $building)
             @php
-                $subscription = $building->buildingSubscriptions->first();
+                $subscription = $building->buildingSubscriptions->first(fn ($item) => $item->isUsable())
+                    ?? $building->buildingSubscriptions->first();
                 $usable = $subscription?->isUsable() ?? false;
             @endphp
 
@@ -30,7 +31,7 @@
                     </div>
 
                     <span class="subscription-status {{ $usable ? 'is-active' : '' }}">
-                        {{ $usable ? 'فعال' : ($subscription?->status?->label() ?? 'بدون اشتراک') }}
+                        {{ $usable ? ($subscription->isInGracePeriod() ? 'فعال در مهلت تمدید' : 'فعال') : match ($subscription?->status?->value) { 'active' => $subscription->starts_at?->isFuture() ? 'شروع در آینده' : 'پایان اعتبار', 'suspended' => 'غیرفعال (تعلیق)', 'cancelled' => 'لغوشده', 'expired' => 'منقضی', 'pending' => 'در انتظار', default => 'بدون اشتراک' } }}
                     </span>
                 </div>
 
@@ -41,16 +42,20 @@
                             <strong>{{ $subscription->plan?->title ?? '—' }}</strong>
                         </div>
                         <div>
+                            <span>شروع اشتراک</span>
+                            <strong>{{ $subscription->starts_at ? \Morilog\Jalali\Jalalian::fromCarbon($subscription->starts_at)->format('Y/m/d H:i') : '—' }}</strong>
+                        </div>
+                        <div>
                             <span>پایان اشتراک</span>
-                            <strong>{{ $subscription->expires_at?->format('Y-m-d H:i') ?? 'نامحدود' }}</strong>
+                            <strong>{{ $subscription->expires_at ? \Morilog\Jalali\Jalalian::fromCarbon($subscription->expires_at)->format('Y/m/d H:i') : 'نامحدود' }}</strong>
                         </div>
                         <div>
                             <span>پایان مهلت تنفس</span>
-                            <strong>{{ $subscription->grace_ends_at?->format('Y-m-d H:i') ?? '—' }}</strong>
+                            <strong>{{ $subscription->grace_ends_at ? \Morilog\Jalali\Jalalian::fromCarbon($subscription->grace_ends_at)->format('Y/m/d H:i') : '—' }}</strong>
                         </div>
                         <div>
                             <span>آخرین تمدید</span>
-                            <strong>{{ $subscription->renewed_at?->format('Y-m-d H:i') ?? '—' }}</strong>
+                            <strong>{{ $subscription->renewed_at ? \Morilog\Jalali\Jalalian::fromCarbon($subscription->renewed_at)->format('Y/m/d H:i') : '—' }}</strong>
                         </div>
                     </div>
 
@@ -63,7 +68,7 @@
 
                         <form method="POST" action="{{ route('management.subscriptions.suspend', $subscription) }}" data-buildino-submit>
                             @csrf
-                            <button class="subscription-button" type="submit">تعلیق</button>
+                            <button class="subscription-button" type="submit">غیرفعال‌سازی (تعلیق)</button>
                         </form>
 
                         <form method="POST" action="{{ route('management.subscriptions.cancel', $subscription) }}" data-buildino-submit>
@@ -97,7 +102,12 @@
                     </label>
 
                     <label>
-                        <span>مدت سفارشی (روز)</span>
+                        <span>تاریخ شروع اعتبار</span>
+                        <input type="date" name="starts_at" value="{{ now()->toDateString() }}" required>
+                    </label>
+
+                    <label>
+                        <span>مدت اعتبار (روز؛ خالی = طبق پلن)</span>
                         <input type="number" name="duration_days" min="1" max="3660" placeholder="طبق پلن">
                     </label>
 
@@ -107,7 +117,7 @@
                     </label>
 
                     <button class="subscription-button primary wide" type="submit">
-                        فعال‌سازی پلن
+                        فعال‌سازی اشتراک
                     </button>
                 </form>
             </article>

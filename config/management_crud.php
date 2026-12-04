@@ -50,6 +50,7 @@ return [
     ],
     'resources' => [
         'charge-sms' => ['permission'=>'charge-sms.manage','permission_scope'=>'any','group'=>'finance','title'=>'ارسال پیامک شارژ دوره','description'=>'اطلاع‌رسانی مبلغ شارژ به مسئول پرداخت و سوابق ارسال','context'=>[]],
+        'subscriptions' => ['permission' => 'subscriptions.manage', 'permission_scope' => 'global', 'group' => 'access', 'title' => 'مدیریت اشتراک ساختمان‌ها', 'description' => 'فعال‌سازی، تعیین بازه اعتبار، تمدید و غیرفعال‌سازی اشتراک ساختمان', 'context' => []],
         'building-staff' => ['permission'=>'building-staff.manage', 'permission_scope'=>'any', 'group'=>'access', 'title'=>'ثبت کارمندان ساختمان', 'description'=>'ثبت کارمند، خدمات و دسترسی‌های اختصاصی ساختمان', 'context'=>[]],
         'complexes' => [
         'permission' => 'complexes.view',

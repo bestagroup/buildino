@@ -7,7 +7,6 @@ use App\Models\Building;
 use App\Models\BuildingSubscription;
 use App\Models\Plan;
 use App\Services\Subscriptions\SubscriptionService;
-use App\Services\Web\ManagementDashboardAccessService;
 use App\Support\Authorization\PermissionChecker;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -19,8 +18,7 @@ final class ManagementSubscriptionController extends Controller
 {
     public function __construct(
         private readonly PermissionChecker $permissions,
-        private readonly SubscriptionService $subscriptions,
-        private readonly ManagementDashboardAccessService $access
+        private readonly SubscriptionService $subscriptions
     ) {
     }
 
@@ -29,18 +27,14 @@ final class ManagementSubscriptionController extends Controller
         $user = $request->user();
 
         abort_unless(
-            $this->permissions->allowsAnyScope($user, 'subscriptions.view'),
+            $this->permissions->allows($user, 'subscriptions.manage'),
             403
         );
 
-        $buildings = $this->access
-            ->accessibleBuildings($user)
-            ->load([
-                'buildingSubscriptions' => fn ($query) => $query
-                    ->with('plan')
-                    ->latest('starts_at')
-                    ->latest('id'),
-            ]);
+        $buildings = Building::query()->with([
+            'complex',
+            'buildingSubscriptions' => fn ($query) => $query->with('plan')->latest('starts_at')->latest('id'),
+        ])->orderBy('title')->get();
 
         $plans = Plan::query()
             ->where('is_active', true)
@@ -162,8 +156,7 @@ final class ManagementSubscriptionController extends Controller
         abort_unless(
             $this->permissions->allows(
                 $request->user(),
-                'subscriptions.manage',
-                $building
+                'subscriptions.manage'
             ),
             403
         );
