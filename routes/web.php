@@ -198,6 +198,11 @@ Route::middleware([
             ]
         )->name('dashboard');
 
+        Route::get('/release-notes/{release}', [\App\Http\Controllers\Web\SystemReleaseController::class, 'notes'])->name('releases.notes');
+        Route::get('/system-releases', [\App\Http\Controllers\Web\SystemReleaseController::class, 'index'])->name('releases.index');
+        Route::post('/system-releases', [\App\Http\Controllers\Web\SystemReleaseController::class, 'store'])->middleware('throttle:10,1')->name('releases.store');
+        Route::post('/system-releases/{release}/step', [\App\Http\Controllers\Web\SystemReleaseController::class, 'step'])->middleware('throttle:30,1')->name('releases.step');
+
         Route::get('/user-import', [\App\Http\Controllers\Web\BuildingUserImportController::class, 'index'])->name('user-import.index');
         Route::get('/user-import/{building}/template', [\App\Http\Controllers\Web\BuildingUserImportController::class, 'template'])->name('user-import.template');
         Route::post('/user-import/{building}/preview', [\App\Http\Controllers\Web\BuildingUserImportController::class, 'preview'])->middleware('throttle:api-v1')->name('user-import.preview');

@@ -698,13 +698,18 @@
                     </div>
                 </section>
             @endif
+            @if (app(\App\Services\System\ReleaseAccess::class)->allows(auth()->user()))
+                <a class="nav-link" href="{{ route('management.releases.index') }}">
+                    <span class="nav-link__label">اعمال به‌روزرسانی سامانه</span>
+                </a>
+            @endif
         </nav>
 
         <div class="sidebar__footer">
             <div class="sidebar__version">
                 <span class="status-indicator"></span>
                 <div>
-                    <strong>Buildino v1.0</strong>
+                    <strong>Buildino {{ \App\Models\SystemRelease::displayedVersion() }}</strong>
                     <span>سامانه آماده بهره‌برداری</span>
                 </div>
             </div>
