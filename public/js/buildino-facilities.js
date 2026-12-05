@@ -122,7 +122,21 @@
     }
     function renderSchedules() {
         homes.schedule.after(forms.schedule); homes.slot.after(forms.slot);
+        const openDays = new Set([...$('schedules').querySelectorAll('details[open]')].map(el => el.dataset.scheduleDay));
         $('schedules').replaceChildren();
+        const dayPanels = new Map();
+        for (const day of [6, 0, 1, 2, 3, 4, 5]) {
+            const rows = schedules().filter(row => Number(row.day_of_week) === day);
+            if (!rows.length) continue;
+            const panel = make('details', 'facility-schedule-day'), summary = make('summary');
+            panel.dataset.scheduleDay = `${facility.id}:${day}`;
+            panel.open = openDays.has(panel.dataset.scheduleDay);
+            const count = rows.reduce((total, row) => total + (row.time_slots?.length || 0), 0);
+            const arrow = make('span', 'facility-schedule-day__arrow', '⌄'); arrow.setAttribute('aria-hidden', 'true');
+            summary.append(make('span', '', days[day]), make('span', 'facility-schedule-day__count', `${number(count)} سانس تعریف شده`), arrow);
+            const content = make('div', 'facility-schedule-day__content');
+            panel.append(summary, content); $('schedules').append(panel); dayPanels.set(day, content);
+        }
         const select = input(forms.slot, 'schedule_id'), previous = select.value;
         select.replaceChildren(new Option('برنامه را انتخاب کنید', ''));
         for (const row of schedules()) {
@@ -147,7 +161,7 @@
                 }));
                 group.append(item);
             }
-            $('schedules').append(group);
+            dayPanels.get(Number(row.day_of_week)).append(group);
         }
         if (!schedules().length) $('schedules').append(make('p', 'ownership-empty', 'هنوز برنامه و سانسی تعریف نشده است. از فرم زیر شروع کنید.'));
         if ([...select.options].some(option => option.value === previous)) select.value = previous;

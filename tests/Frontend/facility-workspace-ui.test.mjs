@@ -31,6 +31,10 @@ test('actual facility Blade: generation, two-step booking, modal keyboard and re
             form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await wait(()=>window.__batch,'Batch API was not called');
             expect(window.__batch.slot_duration_minutes===60&&window.__batch.days_of_week.length===1,'Incorrect batch payload');
             await wait(()=>!$('[data-facility-schedule-save]').disabled,'Batch save never settled');
+            const dayPanel=$('.facility-schedule-day');expect(dayPanel&&!dayPanel.open,'Days must initially be collapsed');
+            dayPanel.querySelector('summary').click();expect(dayPanel.open,'Day must expand before editing slots');
+            dayPanel.querySelector('summary').click();
+            expect(!dayPanel.open,'Second click must collapse the day');dayPanel.querySelector('summary').click();
             $$('.facility-schedule-group button').find(button=>button.textContent==='ویرایش سانس').click();
             const slotForm=$('[data-facility-slot-form]');slotForm.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
             await wait(()=>$('.facility-change-dialog[open]'),'Schedule impact dialog did not open');

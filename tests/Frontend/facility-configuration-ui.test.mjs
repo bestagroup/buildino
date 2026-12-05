@@ -80,6 +80,9 @@ test('facility configuration: separate views, saved context, dirty forms, time s
         $('schedule-reset').click();
         layoutFits();
         expect(document.querySelectorAll('.facility-schedule-group').length === 1, 'Schedule and slots must be grouped');
+        const dayPanel = document.querySelector('.facility-schedule-day');
+        expect(dayPanel && !dayPanel.open && dayPanel.querySelector('summary').textContent.includes('شنبه'), 'Weekly days must initially be collapsed');
+        dayPanel.querySelector('summary').click(); expect(dayPanel.open, 'Clicking a day must expand its slots');
         expect(!$('slot-fields').disabled, 'Existing schedules must enable slot form');
         $('schedules').querySelectorAll('button')[1].click();
         expect($('slot-form').elements.start_time.value === '10:00' && $('slot-form').elements.schedule_id.disabled, 'Existing slot edit must retain its schedule');

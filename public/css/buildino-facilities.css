@@ -80,3 +80,11 @@
 [data-facility-page] .facility-change-dialog :is(h3, legend, input, select, button) { font-family: inherit; font-weight: 400; }
 [data-facility-page] .facility-change-dialog :is(input, button):focus-visible { box-shadow: 0 0 0 3px var(--primary-100); }
 @media (max-width: 600px) { [data-facility-page] .facility-change-dialog { padding: 12px; } [data-facility-page] .facility-change-dialog .ownership-form-grid { grid-template-columns: minmax(0, 1fr); } }
+
+[data-facility-page] .facility-schedule-day { min-width: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+[data-facility-page] .facility-schedule-day > summary { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 14px 16px; border-radius: 14px; background: var(--primary-50); color: var(--text); font-weight: 400; cursor: pointer; list-style: none; }
+[data-facility-page] .facility-schedule-day > summary::-webkit-details-marker { display: none; }
+[data-facility-page] .facility-schedule-day__count { margin-inline-start: auto; font-size: 12px; color: var(--text-soft); }
+[data-facility-page] .facility-schedule-day__arrow { display: inline-block; flex-shrink: 0; }
+[data-facility-page] .facility-schedule-day[open] > summary .facility-schedule-day__arrow { transform: rotate(180deg); }
+[data-facility-page] .facility-schedule-day__content { display: grid; gap: 12px; padding: 12px; min-width: 0; }
