@@ -29,12 +29,14 @@ final class ChargePeriodPageController extends Controller
                     ...$capabilities,
                     'canViewFormulas' => $permissions->allows($user, 'charge-formulas.view', $building),
                     'canViewInvoices' => $permissions->allows($user, 'invoices.view', $building),
+                    'canSendSms' => $permissions->allows($user, 'charge-sms.manage', $building),
                 ];
             })->values();
 
         return view('management.charge-periods', ['periodConfig' => [
             'buildings' => $buildings,
             'initialBuildingId' => $request->integer('building_id'),
+            'smsUrl' => route('management.operations.show', 'charge-sms'),
         ]]);
     }
 }

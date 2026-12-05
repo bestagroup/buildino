@@ -69,6 +69,14 @@
         $('calculate').classList.toggle('ownership-button--primary', selected?.status !== 'calculated');
         $('issue').hidden = !canIssue();
         $('invoice-link').hidden = !building()?.canViewInvoices || !['issued', 'closed'].includes(selected?.status);
+        const smsLink = $('sms-link');
+        smsLink.hidden = busy || loadingDetail || !building()?.canSendSms || !['issued', 'closed'].includes(selected?.status);
+        if (!smsLink.hidden) {
+            const url = new URL(config.smsUrl, window.location.origin);
+            url.searchParams.set('building_id', buildingSelect.value);
+            url.searchParams.set('period_id', selected.id);
+            smsLink.href = url.href;
+        } else smsLink.removeAttribute('href');
         $('detail').setAttribute('aria-busy', String(loadingDetail || busy));
         $('save').textContent = busy ? 'در حال ذخیره…' : editingId ? 'ذخیره تغییرات دوره' : `ذخیره ${number(selectedMonths.size)} دوره انتخاب‌شده`;
         $('action-submit').textContent = busy ? 'در حال اجرا…' : action === 'issue' ? 'تأیید و صدور صورتحساب‌ها' : 'تأیید و محاسبه';

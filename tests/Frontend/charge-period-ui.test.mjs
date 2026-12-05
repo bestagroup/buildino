@@ -36,8 +36,8 @@ test('charge periods: Jalali dates, validation, permission/state actions, confir
         const row = { id: 31, title: 'شارژ مهر', period_start: '2026-10-01', period_end: '2026-10-30', due_date: '2026-11-01', status: 'draft', calculations_count: 0, expense_allocations_count: 0, invoices_count: 0 };
         let failSave = true, failAction = true, failRead = false, holdRead = false, releaseRead, discard = false, writes = 0;
         window.confirm = () => discard;
-        window.BuildinoPeriodConfig = { buildings: [
-            { id: 4, title: 'ساختمان آزمایشی', canCreate: true, canUpdate: true, canCalculate: true, canIssue: true, canViewInvoices: true, canViewFormulas: true },
+        window.BuildinoPeriodConfig = { smsUrl: '/management/operations/charge-sms', buildings: [
+            { id: 4, title: 'ساختمان آزمایشی', canCreate: true, canUpdate: true, canCalculate: true, canIssue: true, canViewInvoices: true, canViewFormulas: true, canSendSms: true },
             { id: 5, title: 'ساختمان مشاهده' }
         ] };
         window.BuildinoCoreFlows = { request: async (raw, options = {}) => {
@@ -88,6 +88,7 @@ test('charge periods: Jalali dates, validation, permission/state actions, confir
             expect($('form').elements.period_start.value === '2026-10-01' && !$('form').querySelector('[data-period-field-error="period_start"]').hidden, 'Server error must retain dates and reveal inline feedback');
             failSave = false; const beforeSave = writes; submit(); submit(); await until(() => !$('directory').hidden && !$('save').disabled && $('list').querySelector('button')); $('list').querySelector('button').click(); await until(detailReady); only('detail'); expect(writes === beforeSave + 1, 'Double submit must save once');
             expect(!$('calculate').hidden && $('issue').hidden && !$('edit').hidden, 'Draft actions must match status');
+            expect($('sms-link').hidden && !$('sms-link').hasAttribute('href'), 'Draft period must not offer SMS');
             expect($('form').elements.period_start.value === row.period_start, 'Submitted date must remain Gregorian');
             $('edit').click(); only('editor'); expect($('form').elements.period_end.previousElementSibling.value.includes('/'), 'Editing must restore visible Jalali dates');
             $('form').elements.title.value = 'پیش‌نویس'; $('form').elements.title.dispatchEvent(new Event('input', { bubbles: true })); $('cancel').click(); only('editor');
@@ -98,9 +99,16 @@ test('charge periods: Jalali dates, validation, permission/state actions, confir
             $('calculate').click(); await until(() => !$('action-submit').disabled); $('action-submit').click(); await until(detailReady); only('detail'); expect(!$('error').hidden && row.status === 'draft', 'Failed calculation must not advance lifecycle');
             failAction = false; $('calculate').click(); await until(() => !$('action-submit').disabled); $('action-submit').click(); $('action-submit').click(); await until(() => row.status === 'calculated' && !$('close').disabled);
             expect(!$('issue').hidden && $('edit').hidden && $('invoices').textContent === '۰', 'Calculated period must allow issuance without invented invoices');
+            expect($('sms-link').hidden, 'Provisional calculations must not offer SMS before issuance');
             expect($('allocations').textContent === '۸', 'Expense allocation count must use actual response');
             $('issue').click(); expect($('confirm-copy').textContent.includes('شارژ مهر'), 'Issuance confirmation must identify period'); $('action-submit').click();
             await until(() => row.status === 'issued' && !$('close').disabled); expect($('issue').hidden && $('calculate').hidden && $('edit').hidden && !$('invoice-link').hidden, 'Issued period must be read-only');
+            expect(!$('sms-link').hidden, 'Issuance must immediately reveal SMS action');
+            const smsUrl = new URL($('sms-link').href);
+            expect(smsUrl.pathname === '/management/operations/charge-sms' && smsUrl.searchParams.get('building_id') === '4' && smsUrl.searchParams.get('period_id') === '31', 'SMS action must preserve the exact building and period');
+            row.status = 'closed'; $('detail-reload').click();
+            expect($('sms-link').hidden && !$('sms-link').hasAttribute('href'), 'Reload must clear stale SMS navigation');
+            await until(detailReady); expect(!$('sms-link').hidden, 'Finalized closed period must retain SMS navigation');
             await new Promise(resolve => setTimeout(resolve, 350));
             if (!${Boolean(process.env.JSDOM_MODULE)}) expect(getComputedStyle(document.querySelector('jdp-container')).display === 'none', 'Delayed calendar animation must not leak outside editor');
             expect($('invoices').textContent === '۴', 'Invoice count must reflect backend');
@@ -111,6 +119,9 @@ test('charge periods: Jalali dates, validation, permission/state actions, confir
             failRead = false; $('detail-retry').click(); await until(detailReady);
             $('close').click(); await until(() => $('list').querySelector('button')); $('change-building').click(); only('location');
             choose('5'); await until(() => $('list').querySelector('button')); expect($('new').hidden, 'Viewer must not create periods');
+            $('list').querySelector('button').click(); await until(detailReady);
+            expect($('sms-link').hidden && !$('sms-link').hasAttribute('href'), 'Finalized period without building SMS permission must not expose SMS navigation');
+            $('close').click(); await until(() => $('list').querySelector('button'));
             row.status = 'draft'; $('list').querySelector('button').click(); await until(detailReady);
             expect($('edit').hidden && $('calculate').hidden && $('issue').hidden, 'Viewer must not receive financial actions');
             expect(document.documentElement.scrollWidth <= window.innerWidth, 'Layout must fit viewport');

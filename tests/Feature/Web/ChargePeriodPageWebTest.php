@@ -39,7 +39,14 @@ final class ChargePeriodPageWebTest extends TestCase
             ->assertSee('buildino-charge-periods.js')->assertDontSee('buildino-crud.js')
             ->assertViewHas('periodConfig', fn (array $config): bool => $config['buildings']->count() === 1
                 && $config['buildings']->first()['canCreate'] && $config['buildings']->first()['canUpdate']
-                && $config['buildings']->first()['canCalculate'] && $config['buildings']->first()['canIssue']);
+                && $config['buildings']->first()['canCalculate'] && $config['buildings']->first()['canIssue']
+                && $config['buildings']->first()['canSendSms']
+                && $config['smsUrl'] === route('management.operations.show', 'charge-sms'));
+
+        $role->permissions()->detach(Permission::query()->where('name', 'charge-sms.manage')->pluck('id'));
+        $this->actingAs($user->fresh())->get('/management/operations/charge-periods')->assertOk()
+            ->assertViewHas('periodConfig', fn (array $config): bool => ! $config['buildings']->first()['canSendSms']
+                && $config['buildings']->first()['canIssue']);
 
         $role->permissions()->detach(Permission::query()->whereIn('name', [
             'charge-periods.create', 'charge-periods.update', 'charge-periods.calculate', 'charge-periods.issue',

@@ -77,6 +77,26 @@ class ChargeSmsTest extends TestCase
         $this->assertSame('expired', $notice->fresh()->status);
     }
 
+    public function test_period_shortcut_selects_exact_context_without_sending_and_rejects_unissued_period(): void
+    {
+        [$owner, $manager, $unit, $period] = $this->scenario();
+        $this->invoice($unit, $period, $owner);
+        \Illuminate\Support\Facades\Queue::fake();
+        $url = route('management.operations.show', [
+            'resource' => 'charge-sms', 'building_id' => $period->building_id, 'period_id' => $period->id,
+        ]);
+
+        $this->get($url)->assertOk()
+            ->assertViewHas('building', fn (Building $building): bool => $building->id === $period->building_id)
+            ->assertViewHas('period', fn (ChargePeriod $selected): bool => $selected->id === $period->id)
+            ->assertSee('انتخاب همه مخاطبان قابل ارسال')->assertSee('ارسال پیامک به انتخاب‌شده‌ها');
+        $this->assertDatabaseCount('charge_sms_notices', 0);
+        \Illuminate\Support\Facades\Queue::assertNothingPushed();
+
+        $period->update(['status' => 'calculated']);
+        $this->get($url)->assertNotFound();
+    }
+
     public function test_missing_occupancy_is_reported_without_manual_assignment_form(): void
     {
         [$owner,$manager,$unit,$period]=$this->scenario();

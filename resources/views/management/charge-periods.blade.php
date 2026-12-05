@@ -70,6 +70,7 @@
                 <button type="button" class="ownership-button" data-period-edit hidden>ویرایش دوره</button>
                 <button type="button" class="ownership-button ownership-button--primary" data-period-calculate hidden>محاسبه شارژ</button>
                 <button type="button" class="ownership-button ownership-button--primary" data-period-issue hidden>صدور صورتحساب‌ها</button>
+                <a class="ownership-button ownership-button--primary" data-period-sms-link hidden>ارسال پیامک این دوره به همه یا منتخب‌ها</a>
                 <a class="period-link" href="{{ route('management.operations.show', 'invoices') }}" data-period-invoice-link hidden>رفتن به صورتحساب‌ها</a>
             </div>
             <div class="period-confirm" data-period-confirm hidden role="region" aria-labelledby="period-confirm-title">
