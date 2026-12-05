@@ -569,11 +569,11 @@ class FacilityReservationService
             ->where('unit_id', $unit->getKey())
             ->whereIn('status', $this->blockingStatuses());
 
-        if ($rule->max_reservation_per_unit !== null
-            && (clone $base)->whereDate('reservation_date', '>=', now()->toDateString())->count()
+        if ((int) $rule->max_reservation_per_unit > 0
+            && (clone $base)->whereDate('reservation_date', $date->toDateString())->count()
                 >= (int) $rule->max_reservation_per_unit) {
             throw ValidationException::withMessages([
-                'unit_id' => ['This unit has reached the maximum number of active facility reservations.'],
+                'unit_id' => ['This unit has reached the maximum number of active facility reservations for this day.'],
             ]);
         }
 

@@ -144,7 +144,7 @@
                 `حداقل مدت: ${rule.min_duration_minutes ? `${number(rule.min_duration_minutes)} دقیقه` : 'تعیین نشده'} · حداکثر مدت: ${rule.max_duration_minutes ? `${number(rule.max_duration_minutes)} دقیقه` : 'تعیین نشده'}`,
                 `فاصله لازم تا شروع: ${number(rule.min_advance_minutes || 0)} دقیقه · رزرو تا ${rule.max_advance_days ? `${number(rule.max_advance_days)} روز آینده` : 'بازه تعیین‌نشده'}`,
             ]), card('سهمیه و شرایط لغو', [
-                `حداکثر رزرو فعال واحد: ${rule.max_reservation_per_unit ? number(rule.max_reservation_per_unit) : 'تعیین نشده'}`,
+                `حداکثر رزرو فعال هر واحد در روز: ${rule.max_reservation_per_unit ? number(rule.max_reservation_per_unit) : 'نامحدود'}`,
                 `سهمیه روزانه: ${rule.max_reservations_per_day ? number(rule.max_reservations_per_day) : 'تعیین نشده'} · هفتگی: ${rule.max_reservations_per_week ? number(rule.max_reservations_per_week) : 'تعیین نشده'} · ماهانه: ${rule.max_reservations_per_month ? number(rule.max_reservations_per_month) : 'تعیین نشده'}`,
                 `مهلت لغو: ${number(rule.cancel_before_minutes || 0)} دقیقه پیش از شروع · هزینه لغو: ${money(rule.cancellation_fee || 0)} · درصد بازپرداخت: ${number(rule.refund_percentage ?? 100)}٪`,
                 facility.requires_approval || !rule.auto_confirm ? 'رزرو پس از ثبت نیازمند تأیید مدیر است.' : 'تأیید رزرو به‌صورت خودکار انجام می‌شود.',

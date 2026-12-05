@@ -21,7 +21,7 @@ class UpsertFacilityReservationRuleRequest extends FormRequest
             'max_reservations_per_day' => ['nullable', 'integer', 'min:1'],
             'max_reservations_per_week' => ['nullable', 'integer', 'min:1'],
             'max_reservations_per_month' => ['nullable', 'integer', 'min:1'],
-            'max_reservation_per_unit' => ['sometimes', 'integer', 'min:1'],
+            'max_reservation_per_unit' => ['sometimes', 'integer', 'min:0'],
             'cancel_before_minutes' => ['sometimes', 'integer', 'min:0'],
             'cancellation_fee' => ['sometimes', 'integer', 'min:0'],
             'refund_percentage' => ['sometimes', 'integer', 'between:0,100'],

@@ -78,10 +78,10 @@
             <div class="ownership-actions facility-navigation"><button type="button" class="ownership-button" data-facility-go="0">مرحله قبل</button><button type="button" class="ownership-button ownership-button--primary" data-facility-go="2">ادامه به قوانین رزرو</button></div>
         </div>
         <div data-facility-panel="2" hidden>
-            <p class="ownership-form-hint facility-rule-hint">مدت سانس‌های تعریف‌شده باید با حداقل و حداکثر مدت رزرو سازگار باشد. فیلدهای اختیاری را برای نداشتن محدودیت خالی بگذارید.</p>
+            <p class="ownership-form-hint facility-rule-hint">مدت سانس‌های تعریف‌شده باید با حداقل و حداکثر مدت رزرو سازگار باشد. برای حداکثر رزرو فعال هر واحد در روز، صفر یعنی نامحدود. فیلدهای اختیاری را برای نداشتن محدودیت خالی بگذارید.</p>
             <form data-facility-rule-form novalidate>
                 <fieldset data-facility-rule-fields class="border-0 p-0 m-0 w-100"><div class="ownership-form-grid">
-                    @foreach (['min_duration_minutes' => ['حداقل مدت رزرو (دقیقه)', 1, 1440, ''], 'max_duration_minutes' => ['حداکثر مدت رزرو (دقیقه)', 1, 1440, 60], 'min_advance_minutes' => ['فاصله رزرو تا شروع (دقیقه)', 0, '', 0], 'max_advance_days' => ['امکان رزرو تا چند روز آینده', 1, 3650, ''], 'max_reservation_per_unit' => ['حداکثر رزرو فعال هر واحد', 1, '', 1], 'cancel_before_minutes' => ['مهلت لغو پیش از شروع (دقیقه)', 0, '', 0]] as $name => $field)
+                    @foreach (['min_duration_minutes' => ['حداقل مدت رزرو (دقیقه)', 1, 1440, ''], 'max_duration_minutes' => ['حداکثر مدت رزرو (دقیقه)', 1, 1440, 60], 'min_advance_minutes' => ['فاصله رزرو تا شروع (دقیقه)', 0, '', 0], 'max_advance_days' => ['امکان رزرو تا چند روز آینده', 1, 3650, ''], 'max_reservation_per_unit' => ['حداکثر رزرو فعال هر واحد در روز', 0, '', 1], 'cancel_before_minutes' => ['مهلت لغو پیش از شروع (دقیقه)', 0, '', 0]] as $name => $field)
                     <label class="ownership-field"><span>{{ $field[0] }}</span><input type="number" name="{{ $name }}" min="{{ $field[1] }}" @if ($field[2] !== '') max="{{ $field[2] }}" @endif value="{{ $field[3] }}" step="1" @if ($field[3] !== '') required @endif placeholder="{{ $field[3] === '' ? 'بدون محدودیت' : 'مقدار را وارد کنید' }}"></label>
                     @endforeach
                     <div class="facility-settings ownership-field--wide">
