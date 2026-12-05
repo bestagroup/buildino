@@ -31,6 +31,18 @@ test('actual facility Blade: generation, two-step booking, modal keyboard and re
             form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await wait(()=>window.__batch,'Batch API was not called');
             expect(window.__batch.slot_duration_minutes===60&&window.__batch.days_of_week.length===1,'Incorrect batch payload');
             await wait(()=>!$('[data-facility-schedule-save]').disabled,'Batch save never settled');
+            $$('.facility-schedule-group button').find(button=>button.textContent==='ویرایش سانس').click();
+            const slotForm=$('[data-facility-slot-form]');slotForm.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+            await wait(()=>$('.facility-change-dialog[open]'),'Schedule impact dialog did not open');
+            const changeDialog=$('.facility-change-dialog');
+            expect(changeDialog.contains(document.activeElement),'Schedule dialog must receive keyboard focus');
+            expect(window.jQuery(changeDialog.querySelector('select')).data('select2'),'Replacement slot must use Select2');
+            expect(changeDialog.querySelector('input').value==='1405/09/15','Replacement date must display Jalali date');
+            for(const theme of ['light','dark']){document.documentElement.dataset.theme=theme;await sleep(30);expect(changeDialog.scrollWidth<=changeDialog.clientWidth+1,'Schedule dialog overflow at '+innerWidth+'/'+theme);}
+            changeDialog.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+            await wait(()=>window.__move&&!$('[data-facility-slot-save]').disabled,'Confirmed schedule change did not finish');
+            expect(window.__move.reservation_moves[0].reservation_date==='2026-12-06','Jalali replacement date was not converted to Gregorian');
+            expect(!$('.facility-change-dialog'),'Schedule dialog did not close');
             $('[data-facility-step-button="2"]').click();const approval=$('[data-facility-approval]');
             approval.value='manual';approval.dispatchEvent(new Event('change',{bubbles:true}));
             expect($('[data-facility-rule-form]').elements.requires_approval.checked&&!$('[data-facility-rule-form]').elements.auto_confirm.checked,'Approval selector produced contradictory flags');
@@ -69,12 +81,17 @@ test('actual facility Blade: generation, two-step booking, modal keyboard and re
         if(path==='/device'){res.setHeader('content-type','text/html; charset=utf-8');res.end('<body style="margin:0"><iframe style="border:0;width:'+Number(url.searchParams.get('width'))+'px;height:1000px" src="/page?'+url.searchParams+'"></iframe><pre id="result" hidden></pre><script>setInterval(()=>{const r=document.querySelector("iframe").contentDocument.querySelector("#result");if(r&&(r.dataset.ok||r.textContent))document.querySelector("#result").outerHTML=r.outerHTML},25)</script>');return;}
         if(path==='/page'){
             res.setHeader('content-type','text/html; charset=utf-8');
-            const before='<script>window.__uiErrors=[];window.addEventListener("error",e=>window.__uiErrors.push(e.message));const original=window.fetch;window.fetch=async(url,options)=>{if(String(url).includes("schedule-batches")&&options?.body)window.__batch=JSON.parse(options.body);return original(url,options)};window.confirm=()=>true;</script>';
+            const before='<script>window.__uiErrors=[];window.addEventListener("error",e=>window.__uiErrors.push(e.message));const original=window.fetch;window.fetch=async(url,options)=>{if(String(url).includes("schedule-batches")&&options?.body)window.__batch=JSON.parse(options.body);if(options?.body&&JSON.parse(options.body).confirmation_token)window.__move=JSON.parse(options.body);return original(url,options)};window.confirm=()=>true;</script>';
             res.end(pages[url.searchParams.get('mode')].replaceAll(/https?:\/\/(localhost|127\.0\.0\.1)(:8000)?/g,'http://127.0.0.1:'+server.address().port).replace('<head>','<head>'+before).replace('</body>',()=>'<pre id="result" hidden></pre>'+script+'</body>'));return;
         }
         if(path.startsWith('/api/')){
             res.setHeader('content-type','application/json');let body='';for await(const chunk of req)body+=chunk;
             if(path.endsWith('/schedule-batches')){res.statusCode=201;res.end(JSON.stringify({data:pages.facility.schedules}));return;}
+            if(req.method==='PATCH'&&path.includes('/time-slots/')){
+                const slotId=Number(path.split('/').at(-1));
+                if(!JSON.parse(body).confirmation_token){res.statusCode=409;res.end(JSON.stringify({code:'FACILITY_SCHEDULE_CONFIRMATION_REQUIRED',message:'رزروهای باز',change:{token:'a'.repeat(64),reservations:[{id:8,unit:'12',user:'ساکن',old_date:'2026-12-06',old_start:'10:00',old_end:'11:00',reservation_date:'2026-12-06',facility_time_slot_id:slotId}],slots:[{id:slotId,day_of_week:0,start_time:'11:00',end_time:'12:00'}]}}));return;}
+                res.end(JSON.stringify({data:{id:slotId}}));return;
+            }
             if(path.endsWith('/availability')){res.end(JSON.stringify({data:{facility_is_active:true,date:url.searchParams.get('date'),slots:[{id:1,start_time:'10:00',end_time:'11:00',price:10000,remaining_capacity:3,is_available:true},{id:2,start_time:'11:00',end_time:'12:00',price:10000,remaining_capacity:0,is_available:false}]}}));return;}
             if(/\/facilities\/\d+\/reservations$/.test(path)){
                 res.statusCode=201;res.end(JSON.stringify({data:{id:987,user_id:1,status:'payment_pending',final_amount:10000,reservation_date:JSON.parse(body).reservation_date,start_time:'10:00',end_time:'11:00',facility:{title:'سالن اجتماعات'},unit:{unit_number:'۱'},user:{first_name:'مدیر'},cancellations:[]}}));return;

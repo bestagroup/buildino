@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\FacilityAvailabilityRequest;
 use App\Http\Requests\StoreFacilityBlackoutRequest;
-use App\Http\Requests\StoreFacilityScheduleRequest;
 use App\Http\Requests\StoreFacilityScheduleBatchRequest;
+use App\Http\Requests\StoreFacilityScheduleRequest;
 use App\Http\Requests\StoreFacilityTimeSlotRequest;
 use App\Http\Requests\UpdateFacilityScheduleRequest;
 use App\Http\Requests\UpdateFacilityTimeSlotRequest;
@@ -36,6 +36,7 @@ class FacilityConfigurationController extends Controller
         FacilityAccessService $access
     ) {
         $this->authorizeManage($request, $buildingFacility, $access);
+
         return FacilityScheduleResource::collection(
             $service->createScheduleBatch($buildingFacility, $request->validated())
         )->response()->setStatusCode(201);
@@ -128,7 +129,8 @@ class FacilityConfigurationController extends Controller
 
         $schedule = $service->updateSchedule(
             $facilitySchedule,
-            $request->validated()
+            $request->validated(),
+            $request->user()
         );
 
         $schedule->load('facilityTimeSlots');
@@ -211,7 +213,8 @@ class FacilityConfigurationController extends Controller
         return new FacilityTimeSlotResource(
             $service->updateTimeSlot(
                 $facilityTimeSlot,
-                $request->validated()
+                $request->validated(),
+                $request->user()
             )
         );
     }

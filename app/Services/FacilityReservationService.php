@@ -93,6 +93,11 @@ class FacilityReservationService
             $this->assertAdvanceWindow($startAt, $rule, $timezone);
             $this->assertDuration($startAt, $endAt, $rule);
             $this->assertInsideSchedule($facility, $date, $startAt, $endAt);
+            if (! $slot && $facility->facilitySchedules->where('is_active', true)->where('day_of_week', $date->dayOfWeek)
+                ->contains(fn ($schedule) => $schedule->facilityTimeSlots->isNotEmpty())) {
+                throw ValidationException::withMessages(['facility_time_slot_id' => ['برای این روز باید یک سانس فعال انتخاب کنید.']]);
+            }
+
             $this->assertNotBlackout($facility, $startAt, $endAt);
             $this->assertReservationLimits($facility, $unit, $date, $rule);
             $this->assertCapacityAndConflict(
@@ -188,6 +193,23 @@ class FacilityReservationService
 
             return $reservation;
         }, 3);
+    }
+
+    /** Validate a manager move against the complete, locked final reservation state. */
+    public function validateRescheduled(BuildingFacility $facility, FacilityReservation $reservation): void
+    {
+        $timezone = $facility->building?->timezone ?: config('app.timezone');
+        $date = CarbonImmutable::parse($reservation->reservation_date->toDateString(), $timezone)->startOfDay();
+        $slot = $this->resolveTimeSlot($facility, (int) $reservation->facility_time_slot_id, $date);
+        $start = $this->dateTime($date, $reservation->start_time);
+        $end = $this->dateTime($date, $reservation->end_time);
+        $rule = $facility->facilityReservationRules->first();
+        $this->assertAdvanceWindow($start, $rule, $timezone);
+        $this->assertDuration($start, $end, $rule);
+        $this->assertInsideSchedule($facility, $date, $start, $end);
+        $this->assertNotBlackout($facility, $start, $end);
+        $this->assertReservationLimits($facility, $reservation->unit, $date, $rule, (int) $reservation->id);
+        $this->assertCapacityAndConflict($facility, $slot, $date, $reservation->start_time, $reservation->end_time, (int) $reservation->id);
     }
 
     public function approve(FacilityReservation $reservation, User $user): FacilityReservation
@@ -518,7 +540,7 @@ class FacilityReservationService
     ): void {
         $allActiveSchedules = $facility->facilitySchedules->where('is_active', true);
 
-        if ($allActiveSchedules->isEmpty()) {
+        if ($facility->facilitySchedules->isEmpty()) {
             return;
         }
 
@@ -558,7 +580,8 @@ class FacilityReservationService
         BuildingFacility $facility,
         Unit $unit,
         CarbonImmutable $date,
-        ?FacilityReservationRule $rule
+        ?FacilityReservationRule $rule,
+        ?int $ignoreReservationId = null
     ): void {
         if (! $rule) {
             return;
@@ -567,6 +590,7 @@ class FacilityReservationService
         $base = FacilityReservation::query()
             ->where('building_facility_id', $facility->getKey())
             ->where('unit_id', $unit->getKey())
+            ->when($ignoreReservationId !== null, fn ($query) => $query->whereKeyNot($ignoreReservationId))
             ->whereIn('status', $this->blockingStatuses());
 
         if ((int) $rule->max_reservation_per_unit > 0
@@ -611,7 +635,8 @@ class FacilityReservationService
         ?FacilityTimeSlot $slot,
         CarbonImmutable $date,
         string $startTime,
-        string $endTime
+        string $endTime,
+        ?int $ignoreReservationId = null
     ): void {
         $query = FacilityReservation::query()
             ->where('building_facility_id', $facility->getKey())
@@ -619,6 +644,7 @@ class FacilityReservationService
             ->whereIn('status', $this->blockingStatuses())
             ->where('start_time', '<', $endTime)
             ->where('end_time', '>', $startTime)
+            ->when($ignoreReservationId !== null, fn ($query) => $query->whereKeyNot($ignoreReservationId))
             ->lockForUpdate();
 
         if ($slot !== null) {

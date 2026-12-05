@@ -105,3 +105,13 @@ test('subscription denial is distinct from scoped permission denial', async () =
         });
     }
 });
+
+
+test('structured confirmation response remains available without replaying the write', async () => {
+    const payload = { code: 'FACILITY_SCHEDULE_CONFIRMATION_REQUIRED', change: { token: 'review', reservations: [{ id: 8 }] } };
+    const app = browser({ fetchImpl: async () => ({ ok: false, status: 409, headers: { get: () => 'application/json' }, json: async () => payload }) });
+    await assert.rejects(app.core.request('/api/v1/facilities/1/schedules/2', { method: 'PATCH', body: '{}' }), error => {
+        assert.equal(error.payload, payload); assert.equal(error.status, 409); return true;
+    });
+    assert.equal(app.calls.length, 1);
+});

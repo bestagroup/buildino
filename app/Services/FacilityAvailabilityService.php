@@ -26,8 +26,7 @@ final class FacilityAvailabilityService
             ->values();
 
         $blackouts = $facility->facilityBlackouts
-            ->filter(fn ($blackout): bool =>
-                $blackout->starts_at->lt($dayEnd)
+            ->filter(fn ($blackout): bool => $blackout->starts_at->lt($dayEnd)
                 && $blackout->ends_at->gt($day)
             )
             ->values();
@@ -44,13 +43,11 @@ final class FacilityAvailabilityService
                 $startAt = $this->dateTime($day, $slot->start_time);
                 $endAt = $this->dateTime($day, $slot->end_time);
 
-                $blocked = $blackouts->contains(fn ($blackout): bool =>
-                    $blackout->starts_at->lt($endAt)
+                $blocked = $blackouts->contains(fn ($blackout): bool => $blackout->starts_at->lt($endAt)
                     && $blackout->ends_at->gt($startAt)
                 );
 
-                $reservedCount = $reservations->filter(fn ($reservation): bool =>
-                    $this->minutes($reservation->start_time) < $this->minutes($slot->end_time)
+                $reservedCount = $reservations->filter(fn ($reservation): bool => $this->minutes($reservation->start_time) < $this->minutes($slot->end_time)
                     && $this->minutes($reservation->end_time) > $this->minutes($slot->start_time)
                 )->count();
 
@@ -77,7 +74,8 @@ final class FacilityAvailabilityService
             'day_of_week' => $day->dayOfWeek,
             'facility_is_active' => (bool) $facility->is_active,
             'manual_allowed' => (bool) $facility->is_active && count($slots) === 0
-                && ($schedules->isNotEmpty() || $facility->facilitySchedules->where('is_active', true)->isEmpty()),
+                && ($schedules->isNotEmpty() || $facility->facilitySchedules->isEmpty())
+                && $schedules->every(fn ($schedule) => $schedule->facilityTimeSlots->isEmpty()),
             'schedules' => $schedules->map(fn ($schedule): array => [
                 'id' => $schedule->id,
                 'start_time' => $schedule->start_time,
@@ -106,12 +104,14 @@ final class FacilityAvailabilityService
     private function dateTime(CarbonImmutable $day, string $time): CarbonImmutable
     {
         [$hour, $minute, $second] = array_pad(array_map('intval', explode(':', $time)), 3, 0);
+
         return $day->setTime($hour, $minute, $second);
     }
 
     private function minutes(string $time): int
     {
         $parts = array_map('intval', explode(':', $time));
+
         return ($parts[0] * 60) + ($parts[1] ?? 0);
     }
 }

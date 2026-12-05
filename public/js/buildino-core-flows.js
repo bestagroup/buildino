@@ -47,6 +47,7 @@
                 : Object.values(payload?.errors || {}).flat().join('؛ ') || payload?.message || 'درخواست انجام نشد؛ دوباره تلاش کنید.');
             error.status = response.status;
             error.errors = payload?.errors || {};
+            error.payload = payload;
             throw error;
         }
         return payload;

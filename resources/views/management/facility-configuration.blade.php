@@ -43,6 +43,7 @@
             </form>
         </div>
         <div data-facility-panel="1" hidden>
+            <p class="ownership-form-hint">با تغییر ساعت شروع برنامه، سانس‌ها با حفظ مدت جابه‌جا می‌شوند؛ سانس‌های خارج از بازه جدید غیرفعال خواهند شد. تغییر رزروهای باز فقط پس از بررسی و تأیید زمان جایگزین اعمال می‌شود.</p>
             <div class="facility-planning-forms">
             <form class="facility-form-section" data-facility-schedule-form novalidate>
                 <h4 data-facility-schedule-title>ساخت سانس‌های هفتگی</h4>
@@ -109,5 +110,6 @@
 @endsection
 @push('scripts')
 <script>window.BuildinoFacilityConfig = {{ \Illuminate\Support\Js::from($facilityConfig) }};</script>
+<script src="{{ asset('js/buildino-facility-schedule-change.js') }}?v={{ filemtime(public_path('js/buildino-facility-schedule-change.js')) }}" defer></script>
 <script src="{{ asset('js/buildino-facilities.js') }}?v={{ filemtime(public_path('js/buildino-facilities.js')) }}" defer></script>
 @endpush

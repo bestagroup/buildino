@@ -8,13 +8,17 @@ use App\Models\FacilityReservationRule;
 use App\Models\FacilitySchedule;
 use App\Models\FacilityTimeSlot;
 use App\Models\User;
+use App\Services\Facility\FacilityScheduleChangeService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 final class FacilityConfigurationService
 {
+    public function __construct(private readonly FacilityScheduleChangeService $changes) {}
+
     /** Add a complete weekly pattern without replacing existing schedules. */
     public function createScheduleBatch(BuildingFacility $facility, array $data): EloquentCollection
     {
@@ -41,6 +45,7 @@ final class FacilityConfigurationService
                     ]);
                 }
             }
+
             return $schedules->load('facilityTimeSlots');
         });
     }
@@ -101,9 +106,9 @@ final class FacilityConfigurationService
         });
     }
 
-    public function updateSchedule(FacilitySchedule $schedule, array $data): FacilitySchedule
+    public function updateSchedule(FacilitySchedule $schedule, array $data, ?User $actor = null): FacilitySchedule
     {
-        return DB::transaction(function () use ($schedule, $data): FacilitySchedule {
+        return DB::transaction(function () use ($schedule, $data, $actor): FacilitySchedule {
             $this->lockFacility((int) $schedule->building_facility_id);
             $schedule = FacilitySchedule::query()->whereKey($schedule->getKey())->lockForUpdate()->firstOrFail();
             $merged = [
@@ -116,8 +121,24 @@ final class FacilityConfigurationService
             $this->assertTimeOrder($merged['start_time'], $merged['end_time'], 'end_time');
             $this->assertScheduleDoesNotOverlap($schedule->buildingFacility, $merged, $schedule->getKey());
 
-            $schedule->update($data);
-            return $schedule->refresh();
+            return $this->changes->apply($schedule->buildingFacility, 'schedule', (int) $schedule->id, $data, $actor, function () use ($schedule, $data, $merged) {
+                // Keep each slot's duration and offset when the opening time moves.
+                // Slots no longer contained in a shortened window are disabled.
+                $offset = $this->minutes($merged['start_time']) - $this->minutes($schedule->start_time);
+                foreach ($schedule->facilityTimeSlots()->lockForUpdate()->get() as $slot) {
+                    $start = $this->minutes($slot->start_time) + $offset;
+                    $end = $this->minutes($slot->end_time) + $offset;
+                    if ($start < 0 || $end >= 1440 || $end > $this->minutes($merged['end_time'])) {
+                        $slot->update(['is_active' => false]);
+                    } else {
+                        $slot->update(['start_time' => sprintf('%02d:%02d', intdiv($start, 60), $start % 60),
+                            'end_time' => sprintf('%02d:%02d', intdiv($end, 60), $end % 60)]);
+                    }
+                }
+                $schedule->update(Arr::only($data, ['day_of_week', 'start_time', 'end_time', 'is_active']));
+
+                return $schedule->refresh();
+            });
         });
     }
 
@@ -134,12 +155,13 @@ final class FacilityConfigurationService
         });
     }
 
-    public function updateTimeSlot(FacilityTimeSlot $timeSlot, array $data): FacilityTimeSlot
+    public function updateTimeSlot(FacilityTimeSlot $timeSlot, array $data, ?User $actor = null): FacilityTimeSlot
     {
         // Resolve the aggregate before opening the transaction: no snapshot read
         // may precede the facility lock when MySQL uses REPEATABLE READ.
         $facilityId = (int) $timeSlot->facilitySchedule()->value('building_facility_id');
-        return DB::transaction(function () use ($timeSlot, $data, $facilityId): FacilityTimeSlot {
+
+        return DB::transaction(function () use ($timeSlot, $data, $facilityId, $actor): FacilityTimeSlot {
             $this->lockFacility($facilityId);
             $timeSlot = FacilityTimeSlot::query()->whereKey($timeSlot->getKey())->lockForUpdate()->firstOrFail();
             $timeSlot->setRelation('facilitySchedule', FacilitySchedule::query()->whereKey($timeSlot->facility_schedule_id)->lockForUpdate()->firstOrFail());
@@ -153,25 +175,32 @@ final class FacilityConfigurationService
             ];
 
             $this->assertTimeOrder($merged['start_time'], $merged['end_time'], 'end_time');
-            $this->assertTimeSlotInsideSchedule($timeSlot->facilitySchedule, $merged);
+            if ($merged['is_active']) {
+                $this->assertTimeSlotInsideSchedule($timeSlot->facilitySchedule, $merged);
+            }
             $this->assertTimeSlotDoesNotOverlap($timeSlot->facilitySchedule, $merged, $timeSlot->getKey());
 
-            $timeSlot->update($data);
-            return $timeSlot->refresh();
+            return $this->changes->apply($timeSlot->facilitySchedule->buildingFacility, 'slot', (int) $timeSlot->id, $data, $actor, function () use ($timeSlot, $data) {
+                $timeSlot->update(Arr::only($data, ['start_time', 'end_time', 'capacity', 'price', 'is_active']));
+
+                return $timeSlot->refresh();
+            });
         });
     }
 
     public function upsertRule(BuildingFacility $facility, array $data): FacilityReservationRule
     {
-        return DB::transaction(fn (): FacilityReservationRule => FacilityReservationRule::query()->updateOrCreate(
-            ['building_facility_id' => $facility->getKey()],
-            $data
-        ));
+        return DB::transaction(function () use ($facility, $data): FacilityReservationRule {
+            $this->lockFacility((int) $facility->id);
+
+            return FacilityReservationRule::query()->updateOrCreate(['building_facility_id' => $facility->getKey()], $data);
+        });
     }
 
     public function createBlackout(BuildingFacility $facility, User $actor, array $data): FacilityBlackout
     {
         return DB::transaction(function () use ($facility, $actor, $data): FacilityBlackout {
+            $this->lockFacility((int) $facility->id);
             $start = CarbonImmutable::parse($data['starts_at']);
             $end = CarbonImmutable::parse($data['ends_at']);
 
@@ -195,13 +224,16 @@ final class FacilityConfigurationService
         $start = $this->minutes($data['start_time']);
         $end = $this->minutes($data['end_time']);
 
-        $overlap = $facility->facilitySchedules()
+        if (! ($data['is_active'] ?? true)) {
+            return;
+        }
+
+        $overlap = $facility->facilitySchedules()->where('is_active', true)
             ->where('day_of_week', $data['day_of_week'])
             ->when($ignoreId !== null, fn ($query) => $query->whereKeyNot($ignoreId))
             ->lockForUpdate()
             ->get()
-            ->contains(fn (FacilitySchedule $schedule): bool =>
-                $this->minutes($schedule->start_time) < $end
+            ->contains(fn (FacilitySchedule $schedule): bool => $this->minutes($schedule->start_time) < $end
                 && $this->minutes($schedule->end_time) > $start
             );
 
@@ -229,12 +261,15 @@ final class FacilityConfigurationService
         $start = $this->minutes($data['start_time']);
         $end = $this->minutes($data['end_time']);
 
-        $overlap = $schedule->facilityTimeSlots()
+        if (! ($data['is_active'] ?? true)) {
+            return;
+        }
+
+        $overlap = $schedule->facilityTimeSlots()->where('is_active', true)
             ->when($ignoreId !== null, fn ($query) => $query->whereKeyNot($ignoreId))
             ->lockForUpdate()
             ->get()
-            ->contains(fn (FacilityTimeSlot $slot): bool =>
-                $this->minutes($slot->start_time) < $end
+            ->contains(fn (FacilityTimeSlot $slot): bool => $this->minutes($slot->start_time) < $end
                 && $this->minutes($slot->end_time) > $start
             );
 
@@ -274,6 +309,7 @@ final class FacilityConfigurationService
     private function minutes(string $time): int
     {
         $parts = array_map('intval', explode(':', $time));
+
         return ($parts[0] * 60) + ($parts[1] ?? 0);
     }
 }

@@ -286,7 +286,7 @@
             refreshed = true;
             renderSchedules(); message('success', 'اطلاعات این بخش ذخیره شد.'); $('save-state').textContent = 'آخرین تغییرات این بخش در سامانه ذخیره شد.';
         } catch (error) {
-            report(error);
+            if (!error.cancelled) report(error);
             if (stored || !error.status || error.status >= 500) { refreshRequired = true; message('error', stored ? 'اطلاعات ذخیره شد، اما دریافت وضعیت جدید انجام نشد. برای ادامه، اطلاعات ذخیره‌شده را دوباره دریافت کنید.' : 'نتیجه ثبت مشخص نیست؛ پیش از تکرار، اطلاعات ذخیره‌شده را دوباره دریافت کنید.'); }
         } finally { busy = false; sync(); if (refreshed) go(next, true); }
     }
@@ -307,7 +307,9 @@
         if (!selectedDays.length || scheduleId && selectedDays.length !== 1) { message('error', scheduleId ? 'برای ویرایش فقط یک روز انتخاب کنید.' : 'حداقل یک روز فعالیت انتخاب کنید.'); return; }
         save('schedule', async () => {
             const form = forms.schedule, data = { start_time: get(form, 'start_time'), end_time: get(form, 'end_time'), ...(scheduleId ? { day_of_week: selectedDays[0], is_active: checked(form, 'is_active') } : { days_of_week: selectedDays, slot_duration_minutes: numeric(form, 'slot_duration_minutes'), capacity: numeric(form, 'capacity'), price: numeric(form, 'price') }) };
-            await request(`/api/v1/facilities/${facility.id}/${scheduleId ? `schedules/${scheduleId}` : 'schedule-batches'}`, { method: scheduleId ? 'PATCH' : 'POST', body: JSON.stringify(data) }); resetSchedule();
+            if (scheduleId) await window.BuildinoFacilityScheduleChange.submit(`/api/v1/facilities/${facility.id}/schedules/${scheduleId}`, data);
+            else await request(`/api/v1/facilities/${facility.id}/schedule-batches`, { method: 'POST', body: JSON.stringify(data) });
+            resetSchedule();
         });
     });
     $('approval').addEventListener('change', () => {
@@ -321,7 +323,10 @@
         event.preventDefault();
         save('slot', async () => {
             const form = forms.slot, data = { start_time: get(form, 'start_time'), end_time: get(form, 'end_time'), capacity: numeric(form, 'capacity'), price: numeric(form, 'price'), is_active: checked(form, 'is_active') };
-            await request(`/api/v1/facilities/${facility.id}/schedules/${get(form, 'schedule_id')}/time-slots${slotId ? `/${slotId}` : ''}`, { method: slotId ? 'PATCH' : 'POST', body: JSON.stringify(data) }); resetSlot();
+            const url = `/api/v1/facilities/${facility.id}/schedules/${get(form, 'schedule_id')}/time-slots`;
+            if (slotId) await window.BuildinoFacilityScheduleChange.submit(`${url}/${slotId}`, data);
+            else await request(url, { method: 'POST', body: JSON.stringify(data) });
+            resetSlot();
         });
     });
     forms.rule.addEventListener('submit', event => {
