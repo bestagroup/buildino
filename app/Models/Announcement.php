@@ -17,6 +17,7 @@ class Announcement extends Model
 
     protected $fillable = [
         'created_by',
+        'building_id',
         'title',
         'content',
         'type',
@@ -37,6 +38,11 @@ class Announcement extends Model
             'type' => AnnouncementType::class,
             'priority' => AnnouncementPriority::class,
         ];
+    }
+
+    public function building(): BelongsTo
+    {
+        return $this->belongsTo(Building::class);
     }
 
     public function createdBy(): BelongsTo

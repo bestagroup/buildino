@@ -3859,7 +3859,7 @@ return [
         ],
         'announcements' => [
         'permission' => 'announcements.view',
-        'permission_scope' => 'global',
+        'permission_scope' => 'any',
             'group' => 'content',
             'title' => 'اطلاعیه‌ها',
             'description' => 'ثبت و انتشار اطلاعیه',
@@ -3880,6 +3880,7 @@ return [
                 'url' => '/api/v1/announcements/{id}'
             ],
             'columns' => [
+                ['key' => 'building.title', 'label' => 'ساختمان'],
                 [
                     'key' => 'id',
                     'label' => 'شناسه'
@@ -3906,6 +3907,15 @@ return [
                 ]
             ],
             'fields' => [
+                [
+                    'name' => 'building_id',
+                    'label' => 'ساختمان',
+                    'type' => 'select',
+                    'lookup' => 'buildings',
+                    'readonly_on_edit' => true,
+                    'required' => true,
+                    'help' => 'ساختمان اطلاعیه پس از ثبت قابل تغییر نیست.',
+                ],
                 [
                     'name' => 'title',
                     'label' => 'عنوان',

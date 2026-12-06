@@ -233,16 +233,16 @@ class ManagementUiUxAccessTest extends TestCase
         $this->get('/management/operations/users')->assertOk();
     }
 
-    public function test_announcement_navigation_matches_global_api_permission(): void
+    public function test_announcement_navigation_supports_scoped_api_permission(): void
     {
         $graph = $this->createBuildingGraph();
         $manager = $this->createUser();
         $this->grant($manager->id, ['reports.dashboard.view', 'announcements.view'], $graph['building']);
 
         $this->actingAs($manager, 'web')->get('/management/operations')
-            ->assertOk()->assertViewHas('groups', fn ($groups) => ! collect($groups)->pluck('resources')->flatten(1)->contains('key', 'announcements'));
-        $this->get('/management/operations/announcements')->assertForbidden();
-        $this->getJson('/api/v1/announcements')->assertForbidden();
+            ->assertOk()->assertViewHas('groups', fn ($groups) => collect($groups)->pluck('resources')->flatten(1)->contains('key', 'announcements'));
+        $this->get('/management/operations/announcements')->assertOk();
+        $this->getJson('/api/v1/announcements')->assertOk();
 
     }
 
@@ -254,6 +254,34 @@ class ManagementUiUxAccessTest extends TestCase
             ->assertOk()->assertSee(route('management.operations.show', 'announcements'), false);
         $this->get('/management/operations/announcements')->assertOk();
         $this->getJson('/api/v1/announcements')->assertOk();
+    }
+
+    public function test_announcements_are_isolated_and_cannot_be_moved_between_buildings(): void
+    {
+        $building = $this->createBuildingGraph()['building'];
+        $other = $this->createBuildingGraph()['building'];
+        $manager = $this->createUser();
+        $this->grant($manager->id, ['announcements.view', 'announcements.create', 'announcements.update', 'announcements.delete'], $building);
+        $foreign = \App\Models\Announcement::query()->create(['building_id' => $other->id, 'title' => 'Private', 'content' => 'Other building']);
+        $global = \App\Models\Announcement::query()->create(['title' => 'Global', 'content' => 'Platform']);
+        $this->actingAs($manager, 'web');
+        $payload = ['title' => 'Notice', 'content' => 'Building notice'];
+        $this->postJson('/api/v1/announcements', $payload)->assertForbidden();
+        $this->postJson('/api/v1/announcements', $payload + ['building_id' => $other->id])->assertForbidden();
+        $id = $this->postJson('/api/v1/announcements', $payload + ['building_id' => $building->id])
+            ->assertCreated()->assertJsonPath('data.created_by', $manager->id)->json('data.id');
+        $this->getJson('/api/v1/announcements')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $id);
+        foreach ([$foreign, $global] as $notice) {
+            $this->getJson("/api/v1/announcements/{$notice->id}")->assertForbidden();
+            $this->patchJson("/api/v1/announcements/{$notice->id}", ['title' => 'Changed'])->assertForbidden();
+            $this->deleteJson("/api/v1/announcements/{$notice->id}")->assertForbidden();
+        }
+        $this->getJson("/api/v1/announcements/{$id}")->assertOk()->assertJsonPath('data.id', $id);
+        $this->patchJson("/api/v1/announcements/{$id}", ['building_id' => $other->id])->assertUnprocessable();
+        $this->patchJson("/api/v1/announcements/{$id}", ['building_id' => null])->assertUnprocessable();
+        $this->patchJson("/api/v1/announcements/{$id}", ['title' => 'Updated'])->assertOk()->assertJsonPath('data.title', 'Updated');
+        $this->deleteJson("/api/v1/announcements/{$id}")->assertNoContent();
+        $this->assertDatabaseCount('announcements', 2);
     }
 
     private function grant(

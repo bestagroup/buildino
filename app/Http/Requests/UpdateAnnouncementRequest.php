@@ -17,10 +17,11 @@ class UpdateAnnouncementRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'building_id' => ['sometimes', 'nullable', Rule::requiredIf($this->route('announcement')?->building_id !== null), Rule::in([$this->route('announcement')?->building_id])],
             'title' => 'sometimes|string|max:255',
             'content' => 'sometimes|string',
-            'type' => ['sometimes', 'sometimes', Rule::enum(AnnouncementType::class)],
-            'priority' => ['sometimes', 'sometimes', Rule::enum(AnnouncementPriority::class)],
+            'type' => ['sometimes', Rule::enum(AnnouncementType::class)],
+            'priority' => ['sometimes', Rule::enum(AnnouncementPriority::class)],
             'starts_at' => 'sometimes|nullable|date',
             'expires_at' => 'sometimes|nullable|date|after:starts_at',
             'published_at' => 'sometimes|nullable|date',

@@ -219,6 +219,8 @@ class FacilityReservationService
                 ->lockForUpdate()
                 ->findOrFail($reservation->getKey());
 
+            $reservation->assertTimeIsOpen();
+
             if ($reservation->status !== ReservationStatus::Pending) {
                 throw ValidationException::withMessages([
                     'status' => ['Only pending reservations can be approved.'],
@@ -244,6 +246,8 @@ class FacilityReservationService
         $result = DB::transaction(function () use ($reservation, $user): array {
             $reservation = FacilityReservation::query()
                 ->with('walletPayment')->lockForUpdate()->findOrFail($reservation->getKey());
+
+            $reservation->assertTimeIsOpen();
 
             if ($reservation->status === ReservationStatus::Rejected) {
                 return [$reservation, $reservation->reservationCancellations()->latest('id')->first()];
@@ -305,6 +309,8 @@ class FacilityReservationService
                 ])
                 ->lockForUpdate()
                 ->findOrFail($reservation->getKey());
+
+            $reservation->assertTimeIsOpen();
 
             if ($reservation->status === ReservationStatus::Cancelled) {
                 return [

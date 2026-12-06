@@ -87,10 +87,11 @@
                 </label>
 
                 <label class="portal-field">
-                    <span>زمان خروج مورد انتظار</span>
+                    <span>پایان اعتبار مراجعه</span>
                     <input
                         type="datetime-local"
                         name="expected_exit_at"
+                        required
                     >
                 </label>
 

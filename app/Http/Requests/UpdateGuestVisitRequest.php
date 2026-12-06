@@ -22,7 +22,7 @@ class UpdateGuestVisitRequest extends FormRequest
 
             'expected_exit_at' => [
                 'sometimes',
-                'nullable',
+                'required',
                 'date',
             ],
 

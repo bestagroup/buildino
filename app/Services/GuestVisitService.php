@@ -10,6 +10,7 @@ use App\Models\Unit;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 final class GuestVisitService
@@ -29,6 +30,8 @@ final class GuestVisitService
             $actor,
             $data
         ): GuestVisit {
+            $data = $this->validateSchedule($data);
+
             $guest = $this->guests->resolveForUnit(
                 $unit,
                 $data['guest']
@@ -76,6 +79,8 @@ final class GuestVisitService
                 ]);
             }
 
+            $visit->assertTimeIsOpen();
+            $data = $this->validateSchedule($data, $visit);
             $visit->update($data);
 
             return $visit->refresh();
@@ -146,8 +151,7 @@ final class GuestVisitService
             }
 
             if (
-                $visit->expected_exit_at
-                && $visit->expected_exit_at->isPast()
+                $visit->hasElapsed()
             ) {
                 $visit->update([
                     'status' => GuestVisitStatus::Expired,
@@ -254,6 +258,39 @@ final class GuestVisitService
 
             return $log;
         });
+    }
+
+    /** Validate against the locked row, not the potentially stale route model. */
+    private function validateSchedule(array $data, ?GuestVisit $visit = null): array
+    {
+        $timing = array_replace([
+            'expected_entry_at' => $visit?->expected_entry_at,
+            'expected_exit_at' => $visit?->expected_exit_at,
+        ], array_intersect_key($data, array_flip(['expected_entry_at', 'expected_exit_at'])));
+
+        // Legacy visits without a deadline remain unchanged until explicitly scheduled.
+        $requiresDeadline = $visit === null || $visit->expected_exit_at !== null
+            || array_key_exists('expected_exit_at', $data);
+        Validator::make($timing, [
+            'expected_entry_at' => ['nullable', 'date'],
+            'expected_exit_at' => [$requiresDeadline ? 'required' : 'nullable', 'date'],
+        ])->validate();
+
+        $entry = $timing['expected_entry_at'] ? CarbonImmutable::parse($timing['expected_entry_at']) : null;
+        $exit = $timing['expected_exit_at'] ? CarbonImmutable::parse($timing['expected_exit_at']) : null;
+        if ($exit && ($exit->lessThanOrEqualTo(now()) || ($entry && $exit->lessThanOrEqualTo($entry)))) {
+            throw ValidationException::withMessages([
+                'expected_exit_at' => ['پایان اعتبار باید بعد از زمان ورود و زمان فعلی باشد.'],
+            ]);
+        }
+
+        foreach (['expected_entry_at' => $entry, 'expected_exit_at' => $exit] as $key => $date) {
+            if (array_key_exists($key, $data)) {
+                $data[$key] = $date?->setTimezone(config('app.timezone'))->toDateTimeString();
+            }
+        }
+
+        return $data;
     }
 
     private function createAccessLog(

@@ -17,6 +17,7 @@ class StoreAnnouncementRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'building_id' => ['nullable', 'integer', 'exists:buildings,id'],
             'title' => 'required|string|max:255',
             'content' => 'required|string',
             'type' => ['sometimes', Rule::enum(AnnouncementType::class)],

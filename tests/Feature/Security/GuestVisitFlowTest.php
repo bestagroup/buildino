@@ -97,6 +97,7 @@ class GuestVisitFlowTest extends TestCase
         $this->postJson(
             "/api/v1/units/{$structureB['unit']->id}/guest-visits",
             [
+                'expected_exit_at' => now()->addHours(3)->toDateTimeString(),
                 'guest' => [
                     'first_name' => 'Denied',
                     'last_name' => 'Guest',
@@ -135,6 +136,7 @@ class GuestVisitFlowTest extends TestCase
         $this->postJson(
             "/api/v1/units/{$structureA['unit']->id}/guest-visits",
             [
+                'expected_exit_at' => now()->addHours(3)->toDateTimeString(),
                 'guest' => [
                     'first_name' => 'Allowed',
                     'last_name' => 'Guest',
@@ -145,6 +147,7 @@ class GuestVisitFlowTest extends TestCase
         $this->postJson(
             "/api/v1/units/{$structureB['unit']->id}/guest-visits",
             [
+                'expected_exit_at' => now()->addHours(3)->toDateTimeString(),
                 'guest' => [
                     'first_name' => 'Denied',
                     'last_name' => 'Guest',
@@ -176,6 +179,7 @@ class GuestVisitFlowTest extends TestCase
         $visit = $this->postJson(
             "/api/v1/units/{$structure['unit']->id}/guest-visits",
             [
+                'expected_exit_at' => now()->addHours(3)->toDateTimeString(),
                 'guest' => [
                     'first_name' => 'Gate',
                     'last_name' => 'Guest',
@@ -236,6 +240,7 @@ class GuestVisitFlowTest extends TestCase
         $visitId = $this->postJson(
             "/api/v1/units/{$structure['unit']->id}/guest-visits",
             [
+                'expected_exit_at' => now()->addHours(3)->toDateTimeString(),
                 'guest' => [
                     'first_name' => 'Access',
                     'last_name' => 'Guest',
@@ -419,6 +424,7 @@ class GuestVisitFlowTest extends TestCase
         $visitId = $this->postJson(
             "/api/v1/units/{$structure['unit']->id}/guest-visits",
             [
+                'expected_exit_at' => now()->addHours(3)->toDateTimeString(),
                 'guest' => [
                     'first_name' => 'Cancelled',
                     'last_name' => 'Guest',
@@ -540,6 +546,60 @@ class GuestVisitFlowTest extends TestCase
                 'status' => GuestVisitStatus::Expired->value,
             ]
         );
+    }
+
+    public function test_new_visits_require_a_future_deadline_and_preserve_timezone(): void
+    {
+        $actor = $this->createUser('09122227001', 'deadline@example.test');
+        $unit = $this->createStructure('DEADLINE')['unit'];
+        $service = app(\App\Services\GuestVisitService::class);
+        $base = ['guest' => ['first_name' => 'Time', 'last_name' => 'Guest']];
+        foreach ([null, now()->subMinute()->toIso8601String(), now()->toIso8601String()] as $deadline) {
+            try {
+                $service->register($unit, $actor, $base + ['expected_exit_at' => $deadline]);
+                $this->fail('Invalid deadline accepted');
+            } catch (\Illuminate\Validation\ValidationException $exception) {
+                $this->assertArrayHasKey('expected_exit_at', $exception->errors());
+            }
+        }
+        $this->assertDatabaseCount('guests', 0);
+        $deadline = now()->addHours(2)->utc()->startOfSecond();
+        $visit = $service->register($unit, $actor, $base + ['expected_exit_at' => $deadline->toIso8601String()]);
+        $this->assertTrue($visit->fresh()->expected_exit_at->equalTo($deadline));
+        try {
+            $service->update($visit, ['expected_exit_at' => null]);
+            $this->fail('Deadline removed');
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            $this->assertArrayHasKey('expected_exit_at', $exception->errors());
+        }
+    }
+
+    public function test_deadline_boundary_blocks_updates_cancellation_and_entry_without_scheduler(): void
+    {
+        $actor = $this->createUser('09122227002', 'boundary@example.test');
+        $unit = $this->createStructure('BOUNDARY')['unit'];
+        $service = app(\App\Services\GuestVisitService::class);
+        $this->travelTo(now()->startOfSecond());
+        $visit = $service->register($unit, $actor, [
+            'guest' => ['first_name' => 'Boundary', 'last_name' => 'Guest'],
+            'expected_exit_at' => now()->addMinute(),
+        ]);
+        $this->travel(1)->minutes();
+        foreach ([
+            fn () => $service->update($visit, ['expected_exit_at' => now()->addDay()]),
+            fn () => $service->cancel($visit),
+            fn () => $visit->delete(),
+            fn () => $service->recordEntry($visit, $actor, []),
+        ] as $operation) {
+            try {
+                $operation();
+                $this->fail('Elapsed visit changed');
+            } catch (\Illuminate\Validation\ValidationException) {
+                $this->assertDatabaseCount('guest_access_logs', 0);
+            }
+        }
+        $this->assertSame(GuestVisitStatus::Expired, $visit->fresh()->status);
+        $this->travelBack();
     }
 
     private function createUser(

@@ -120,9 +120,9 @@
         for (const input of panel.querySelectorAll('input, textarea')) {
             if (!input.checkValidity()) { message('error', input.validationMessage || 'اطلاعات این مرحله را کامل کنید.'); input.focus(); return false; }
         }
-        const names = ['first_name', 'last_name', 'expected_entry_at'];
+        const names = ['first_name', 'last_name', 'expected_entry_at', 'expected_exit_at'];
         for (const key of names) if (!value(key)) {
-            message('error', key === 'expected_entry_at' ? 'زمان مراجعه را وارد کنید.' : 'نام و نام خانوادگی مهمان را وارد کنید.');
+            message('error', key.startsWith('expected_') ? 'زمان ورود و پایان اعتبار مراجعه را وارد کنید.' : 'نام و نام خانوادگی مهمان را وارد کنید.');
             const el = form.elements.namedItem(key); (el.type === 'hidden' ? el.previousElementSibling : el)?.focus(); return false;
         }
         if ((!Number.isFinite(new Date(value('expected_entry_at')).getTime()) || value('expected_exit_at') && (!Number.isFinite(new Date(value('expected_exit_at')).getTime()) || new Date(value('expected_exit_at')) < new Date(value('expected_entry_at'))))) {

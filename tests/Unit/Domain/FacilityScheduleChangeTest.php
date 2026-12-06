@@ -50,6 +50,23 @@ class FacilityScheduleChangeTest extends TestCase
         $this->assertSame(900, $reservation->fresh()->final_amount);
     }
 
+    public function test_elapsed_reservation_cannot_be_paid_approved_rejected_or_force_cancelled(): void
+    {
+        [$facility, , , $reservation, $actor] = $this->scenario();
+        $reservation->update(['status' => ReservationStatus::Pending]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-06 11:00:00', $facility->building->timezone));
+        $service = app(FacilityReservationService::class);
+        $this->invalid(fn () => $service->approve($reservation, $actor));
+        $this->invalid(fn () => $service->reject($reservation, $actor));
+        $this->invalid(fn () => $service->cancel($reservation, $actor, 'Expired', true));
+        $this->invalid(fn () => app(\App\Services\Facility\FacilityWalletPaymentService::class)->pay(
+            $reservation, $actor, \App\Enums\FacilityWalletPayerSource::UnitWallet
+        ));
+        $this->assertSame(ReservationStatus::Pending, $reservation->fresh()->status);
+        $this->assertDatabaseCount('reservation_cancellations', 0);
+        $this->assertDatabaseCount('reservation_wallet_payments', 0);
+    }
+
     private function preview(callable $action): array
     {
         try {

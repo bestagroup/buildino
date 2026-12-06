@@ -46,7 +46,7 @@
                 <label class="ownership-field"><span>شماره موبایل (اختیاری)</span><input name="mobile" type="tel" maxlength="20" dir="ltr" autocomplete="tel"></label>
                 <details class="ownership-more ownership-field--wide"><summary>اطلاعات تکمیلی <small>اختیاری</small></summary><div class="ownership-form-grid"><label class="ownership-field"><span>کد ملی</span><input name="national_code" inputmode="numeric" maxlength="20" dir="ltr"></label><label class="ownership-field"><span>پلاک خودرو</span><input name="vehicle_plate" maxlength="255"></label></div></details>
                 <label class="ownership-field"><span>زمان مورد انتظار ورود *</span><input type="datetime-local" name="expected_entry_at" required></label>
-                <label class="ownership-field"><span>زمان مورد انتظار خروج (اختیاری)</span><input type="datetime-local" name="expected_exit_at"></label>
+                <label class="ownership-field"><span>پایان اعتبار مراجعه</span><input type="datetime-local" name="expected_exit_at" required></label>
                 <label class="ownership-field ownership-field--wide"><span>توضیحات (اختیاری)</span><textarea name="description" maxlength="5000" rows="3" placeholder="توضیحی برای هماهنگی مراجعه"></textarea></label>
             </div>
             <div data-guest-step="1" hidden><div class="ownership-record-list" data-guest-review></div><p class="ownership-form-hint">ثبت مراجعه به معنی ورود مهمان نیست؛ اعتبار مجوز هنگام ثبت ورود توسط سامانه بررسی می‌شود.</p></div>

@@ -55,7 +55,7 @@ class StoreGuestVisitRequest extends FormRequest
             ],
 
             'expected_exit_at' => [
-                'nullable',
+                'required',
                 'date',
             ],
 
