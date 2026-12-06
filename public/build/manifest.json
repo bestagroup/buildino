@@ -25,8 +25,8 @@
       "_management-inertia-BpViQNCC.js"
     ]
   },
-  "_UiRecordCard.vue_vue_type_script_setup_true_lang-C-Zw_KP3.js": {
-    "file": "assets/UiRecordCard.vue_vue_type_script_setup_true_lang-C-Zw_KP3.js",
+  "_UiRecordCard.vue_vue_type_script_setup_true_lang-Ch5uyd-f.js": {
+    "file": "assets/UiRecordCard.vue_vue_type_script_setup_true_lang-Ch5uyd-f.js",
     "name": "UiRecordCard.vue_vue_type_script_setup_true_lang",
     "imports": [
       "resources/js/management.ts",
@@ -103,7 +103,7 @@
     "src": "node_modules/leaflet/dist/leaflet.css"
   },
   "resources/css/app.css": {
-    "file": "assets/app-Cvki-YA9.css",
+    "file": "assets/app-0CijoUAw.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -137,7 +137,7 @@
     ]
   },
   "resources/js/management.ts": {
-    "file": "assets/management-Cz9ygarr.js",
+    "file": "assets/management-ItDSkR36.js",
     "name": "management",
     "src": "resources/js/management.ts",
     "isEntry": true,
@@ -155,7 +155,7 @@
     ]
   },
   "resources/js/pages/management/access/Users.vue": {
-    "file": "assets/Users-l776Qgpt.js",
+    "file": "assets/Users-xY7w0rO7.js",
     "name": "Users",
     "src": "resources/js/pages/management/access/Users.vue",
     "isDynamicEntry": true,
@@ -174,14 +174,14 @@
     ]
   },
   "resources/js/pages/management/finance/Invoices.vue": {
-    "file": "assets/Invoices-BCSCkqS7.js",
+    "file": "assets/Invoices-CG1WX-yy.js",
     "name": "Invoices",
     "src": "resources/js/pages/management/finance/Invoices.vue",
     "isDynamicEntry": true,
     "imports": [
       "_management-inertia-BpViQNCC.js",
       "_DynamicForm.vue_vue_type_script_setup_true_lang-_aPb9Ab2.js",
-      "_UiRecordCard.vue_vue_type_script_setup_true_lang-C-Zw_KP3.js",
+      "_UiRecordCard.vue_vue_type_script_setup_true_lang-Ch5uyd-f.js",
       "_UiConfirmDialog.vue_vue_type_script_setup_true_lang-qN0rD-yw.js",
       "_invoice-workspace-mF90_mhE.js",
       "_buildino-select2-C-wxzmWx.js",
@@ -193,7 +193,7 @@
     ]
   },
   "resources/js/pages/management/finance/Records.vue": {
-    "file": "assets/Records-mfOU262h.js",
+    "file": "assets/Records-CGj1w2ZB.js",
     "name": "Records",
     "src": "resources/js/pages/management/finance/Records.vue",
     "isDynamicEntry": true,
@@ -201,7 +201,7 @@
       "_management-inertia-BpViQNCC.js",
       "_DynamicForm.vue_vue_type_script_setup_true_lang-_aPb9Ab2.js",
       "_invoice-workspace-mF90_mhE.js",
-      "_UiRecordCard.vue_vue_type_script_setup_true_lang-C-Zw_KP3.js",
+      "_UiRecordCard.vue_vue_type_script_setup_true_lang-Ch5uyd-f.js",
       "_UiConfirmDialog.vue_vue_type_script_setup_true_lang-qN0rD-yw.js",
       "_building-structure-Bn42cvp9.js",
       "_buildino-select2-C-wxzmWx.js",
@@ -213,7 +213,7 @@
     ]
   },
   "resources/js/pages/management/operations/Resource.vue": {
-    "file": "assets/Resource-yamKB2c9.js",
+    "file": "assets/Resource-BqG0xyIh.js",
     "name": "Resource",
     "src": "resources/js/pages/management/operations/Resource.vue",
     "isDynamicEntry": true,
@@ -228,7 +228,7 @@
     ]
   },
   "resources/js/pages/management/services/Requests.vue": {
-    "file": "assets/Requests-DW8LkjaW.js",
+    "file": "assets/Requests-BGX9AaKt.js",
     "name": "Requests",
     "src": "resources/js/pages/management/services/Requests.vue",
     "isDynamicEntry": true,
@@ -248,7 +248,7 @@
     ]
   },
   "resources/js/pages/management/support/Tickets.vue": {
-    "file": "assets/Tickets-BLJxulqP.js",
+    "file": "assets/Tickets-Dfjids6G.js",
     "name": "Tickets",
     "src": "resources/js/pages/management/support/Tickets.vue",
     "isDynamicEntry": true,

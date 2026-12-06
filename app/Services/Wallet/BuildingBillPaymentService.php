@@ -57,6 +57,7 @@ final class BuildingBillPaymentService
                 'status' => BuildingBillPaymentStatus::Pending,
                 'requested_by' => $actor->getKey(),
                 'provider' => $data['provider'] ?? null,
+                'provider_payload' => $data['provider_payload'] ?? null,
             ]);
         }, 3);
     }

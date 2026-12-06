@@ -17,6 +17,7 @@ Route::prefix('v1')
         'subscription.active',
     ])
     ->group(function (): void {
+        Route::post('buildings/{building}/bill-payments/inquiry', [BuildingBillPaymentController::class, 'inquire'])->middleware('throttle:10,1');
 
         Route::get(
             'wallets/me',
