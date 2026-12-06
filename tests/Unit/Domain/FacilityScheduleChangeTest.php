@@ -37,6 +37,19 @@ class FacilityScheduleChangeTest extends TestCase
         return [$facility, $schedule, $slot, $reservation, $user];
     }
 
+    public function test_elapsed_reservation_is_immutable_and_archived_without_deletion(): void
+    {
+        [$facility, $schedule, $slot, $reservation] = $this->scenario();
+        $this->travelTo(CarbonImmutable::parse('2026-12-06 11:00:00', $facility->building->timezone ?: config('app.timezone')));
+        $this->assertTrue($reservation->hasElapsed());
+        $this->invalid(fn () => $reservation->update(['reservation_date' => '2026-12-20']));
+        $reservation->refresh();
+        $this->invalid(fn () => $reservation->delete());
+        $this->artisan('domain:expire-facility-reservations')->assertSuccessful();
+        $this->assertSame(ReservationStatus::Completed, $reservation->fresh()->status);
+        $this->assertSame(900, $reservation->fresh()->final_amount);
+    }
+
     private function preview(callable $action): array
     {
         try {

@@ -17,7 +17,7 @@
     let selected = null, accessAction = null, busy = false, searchTimer;
     const building = () => buildings.get(fields[0].value);
     const unit = () => fields[3].value;
-    const expired = row => Boolean(row.expected_exit_at && new Date(row.expected_exit_at).getTime() < Date.now());
+    const expired = row => Boolean(row.is_read_only || row.expected_exit_at && new Date(row.expected_exit_at).getTime() <= Date.now());
     const value = key => form.elements.namedItem(key).value.trim();
     const message = (kind, text = '') => { for (const key of ['error', 'success']) { $(key).hidden = key !== kind || !text; $(key).textContent = key === kind ? text : ''; } };
     const report = error => {
@@ -95,7 +95,7 @@
             $('list-status').textContent = payload.data.length ? `${number(payload.meta?.total ?? payload.data.length)} مراجعه` : 'مراجعه‌ای با این شرایط پیدا نشد.';
             for (const row of payload.data) {
                 const el = card(guestName(row), [`ورود مورد انتظار: ${date(row.expected_entry_at)}`, `خروج مورد انتظار: ${date(row.expected_exit_at)}`]);
-                const meta = node('div', 'ownership-record__meta'); meta.append(node('span', row.status === 'entered' ? 'is-primary' : '', statuses[row.status] || 'نامشخص'));
+                const meta = node('div', 'ownership-record__meta'); meta.append(node('span', row.status === 'entered' ? 'is-primary' : '', expired(row) ? 'پایان‌یافته؛ فقط مشاهده' : statuses[row.status] || 'نامشخص'));
                 el.append(meta, button('مجوز و جزئیات', () => { if (!busy) openDetail(row.id); })); $('list').append(el);
             }
             $('page-label').textContent = `صفحه ${number(page)} از ${number(lastPage)}`;
@@ -173,10 +173,10 @@
             const payload = await request(`/api/v1/guest-visits/${id}`);
             if (ticket !== detailGeneration) return;
             selected = payload.data;
-            $('detail-status').textContent = `مراجعه شماره ${number(id)} · ${statuses[selected.status] || 'نامشخص'}`;
+            $('detail-status').textContent = `مراجعه شماره ${number(id)} · ${expired(selected) ? 'پایان‌یافته؛ فقط مشاهده' : statuses[selected.status] || 'نامشخص'}`;
             $('detail-body').append(card(guestName(selected), [`موبایل: ${selected.guest?.mobile || 'وارد نشده'}`, `پلاک: ${selected.guest?.vehicle_plate || 'وارد نشده'}`, `ورود مورد انتظار: ${date(selected.expected_entry_at)}`, `خروج مورد انتظار: ${date(selected.expected_exit_at)}`, selected.description || '']));
             if (selected.status === 'invited' && expired(selected)) $('detail-body').append(node('p', 'ownership-alert ownership-alert--error', 'زمان پایان مجوز گذشته است؛ ورود مهمان پذیرفته نمی‌شود.'));
-            if (building()?.canUpdate && (selected.status === 'entered' || selected.status === 'invited' && !expired(selected))) {
+            if (!expired(selected) && building()?.canUpdate && (selected.status === 'entered' || selected.status === 'invited' && !expired(selected))) {
                 const action = selected.status === 'entered' ? 'exit' : 'entry';
                 $('detail-actions').append(button(action === 'entry' ? 'بررسی مجوز و ثبت ورود' : 'ثبت خروج و اتمام مراجعه', () => {
                     if (busy) return;

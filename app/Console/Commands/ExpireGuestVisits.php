@@ -15,10 +15,7 @@ class ExpireGuestVisits extends Command
     public function handle(): int
     {
         $count = GuestVisit::query()
-            ->where(
-                'status',
-                GuestVisitStatus::Invited->value
-            )
+            ->whereIn('status', [GuestVisitStatus::Invited->value, GuestVisitStatus::Entered->value])
             ->whereNotNull(
                 'expected_exit_at'
             )

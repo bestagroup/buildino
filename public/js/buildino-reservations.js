@@ -177,7 +177,7 @@
             $('history-state').textContent = payload.data.length ? `${number(payload.meta?.total ?? payload.data.length)} رزرو` : 'رزروی با این وضعیت وجود ندارد.';
             for (const row of payload.data) {
                 const el = card(`${row.facility?.title || 'رزرو'} · شماره ${number(row.id)}`, [`${date(row.reservation_date)} · ${timeRange(row.start_time, row.end_time)}`, `واحد ${row.unit?.unit_number || 'نامشخص'} · مبلغ ثبت‌شده: ${money(row.final_amount)}`]);
-                el.append(make('span', `reservation-status reservation-status--${Object.hasOwn(statuses, row.status) ? row.status : 'unknown'}`, statuses[row.status] || 'نامشخص'));
+                el.append(make('span', `reservation-status reservation-status--${Object.hasOwn(statuses, row.status) ? row.status : 'unknown'}`, row.is_read_only ? 'پایان‌یافته؛ فقط مشاهده' : statuses[row.status] || 'نامشخص'));
                 el.append(button('جزئیات و پیگیری', () => showReservation(row.id))); $('history-list').append(el);
             }
             $('history-page').textContent = `صفحه ${number(historyPage)} از ${number(historyLast)}`; sync();
@@ -185,26 +185,26 @@
         finally { if (ticket === historyTicket) { historyLoading = false; sync(); } }
     }
     const owned = row => Number(row.user_id) === Number(config.actorId);
-    const resultText = row => ({ payment_pending: 'درخواست رزرو ثبت شد؛ برای ادامه پرداخت لازم است.', pending: 'درخواست رزرو ثبت شد و در انتظار تأیید مدیر است.', approved: 'رزرو تأیید شد.', confirmed: 'رزرو قطعی شد.' }[row.status] || `وضعیت رزرو: ${statuses[row.status] || 'نامشخص'}`);
+    const resultText = row => ({ payment_pending: 'درخواست رزرو ثبت شد؛ برای ادامه پرداخت لازم است.', pending: 'درخواست رزرو ثبت شد و در انتظار تأیید مدیر است.', approved: 'رزرو تأیید شد.', confirmed: 'رزرو قطعی شد.' }[row.status] || `وضعیت رزرو: ${row.is_read_only ? 'پایان‌یافته؛ فقط مشاهده' : statuses[row.status] || 'نامشخص'}`);
     function renderReservation() {
         const row = reservation; if (!row) return;
         closeForms(); $('detail').hidden = false;
         if (!$('detail').open) $('detail').showModal();
-        $('detail-state').textContent = `شماره ${number(row.id)} · ${statuses[row.status] || 'وضعیت نامشخص'}`;
+        $('detail-state').textContent = `شماره ${number(row.id)} · ${row.is_read_only ? 'پایان‌یافته؛ فقط مشاهده' : statuses[row.status] || 'وضعیت نامشخص'}`;
         $('detail-body').replaceChildren(card(row.facility?.title || 'رزرو امکان', [`تاریخ: ${date(row.reservation_date)} · ${timeRange(row.start_time, row.end_time)}`, `واحد ${row.unit?.unit_number || 'نامشخص'} · رزروکننده: ${row.user?.first_name || ''} ${row.user?.last_name || ''}`, `مبلغ ثبت‌شده: ${money(row.final_amount)}`, row.description, row.expires_at ? `مهلت رزرو: ${dateTime(row.expires_at)}` : '']));
         if (row.wallet_payment) $('detail-body').append(card('پرداخت کیف پول', [`مبلغ: ${money(row.wallet_payment.amount)} · ${row.wallet_payment.status === 'paid' ? 'پرداخت‌شده' : 'وضعیت پرداخت: ' + row.wallet_payment.status}`, `تاریخ پرداخت: ${dateTime(row.wallet_payment.paid_at)}`]));
         for (const item of row.cancellations || []) $('detail-body').append(card('سابقه لغو', [item.reason, `هزینه لغو: ${money(item.cancellation_fee)} · مبلغ بازپرداخت: ${money(item.refund_amount)}`, `وضعیت بازپرداخت: ${{ pending: 'در انتظار بازپرداخت', refunded: 'بازپرداخت‌شده', cancelled: 'لغوشده', failed: 'ناموفق' }[item.refund_status] || 'بازپرداختی ثبت نشده'}`]));
         $('actions').replaceChildren();
-        if (row.status === 'payment_pending' && owned(row) && !row.wallet_payment) $('actions').append(button('ادامه و پرداخت از کیف پول', () => {
+        if (!row.is_read_only && row.status === 'payment_pending' && owned(row) && !row.wallet_payment) $('actions').append(button('ادامه و پرداخت از کیف پول', () => {
             closeForms(); $('pay-form').reset(); $('pay-form').hidden = false; $('pay-amount').textContent = `مبلغ قابل برداشت: ${money(row.final_amount)}`; input($('pay-form'), 'payer_source').focus();
         }));
-        if (['pending', 'payment_pending', 'approved', 'confirmed'].includes(row.status) && (owned(row) || building()?.canCancel)) $('actions').append(button('لغو رزرو', () => {
+        if (!row.is_read_only && ['pending', 'payment_pending', 'approved', 'confirmed'].includes(row.status) && (owned(row) || building()?.canCancel)) $('actions').append(button('لغو رزرو', () => {
             closeForms(); $('cancel-form').reset(); $('cancel-form').hidden = false;
             const rule = row.rule_snapshot || {};
             $('cancel-terms').textContent = `مهلت لغو: ${number(rule.cancel_before_minutes || 0)} دقیقه قبل از شروع؛ هزینه لغو طبق قوانین: ${money(rule.cancellation_fee || 0)}؛ درصد بازپرداخت: ${number(rule.refund_percentage ?? 100)}٪. نتیجه و مبلغ نهایی را سامانه تعیین می‌کند.${!owned(row) && building()?.canCancel ? ' لغو توسط شما با اختیار مدیریتی انجام می‌شود.' : ''}`;
             input($('cancel-form'), 'reason').focus();
         }));
-        if (row.status === 'pending' && building()?.canApprove) for (const [action, label] of [['approve', 'تأیید رزرو'], ['reject', 'رد رزرو']]) $('actions').append(button(label, () => {
+        if (!row.is_read_only && row.status === 'pending' && building()?.canApprove) for (const [action, label] of [['approve', 'تأیید رزرو'], ['reject', 'رد رزرو']]) $('actions').append(button(label, () => {
             closeForms(); decision = action; $('decision-form').hidden = false; $('decision-title').textContent = label;
         }));
         $('detail-title').focus();

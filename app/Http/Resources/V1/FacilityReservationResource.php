@@ -10,6 +10,7 @@ class FacilityReservationResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
+            'is_read_only' => $this->hasElapsed(),
             'id' => $this->id,
             'uuid' => $this->uuid,
             'building_facility_id' => $this->building_facility_id,

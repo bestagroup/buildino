@@ -202,6 +202,8 @@ final class GuestVisitService
                     $visit->getKey()
                 );
 
+            $visit->assertTimeIsOpen();
+
             if (
                 $visit->status !== GuestVisitStatus::Entered
             ) {

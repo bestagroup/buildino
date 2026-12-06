@@ -14,7 +14,15 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class FacilityReservation extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, SoftDeletes, \App\Models\Concerns\LocksElapsedRecords;
+
+    public function hasElapsed(): bool
+    {
+        $timezone = $this->buildingFacility?->building?->timezone ?: config('app.timezone');
+        $date = $this->getRawOriginal('reservation_date');
+        $end = $this->getRawOriginal('end_time');
+        return $date && $end && \Carbon\CarbonImmutable::parse(substr($date, 0, 10).' '.$end, $timezone)->lte(now());
+    }
 
     protected $table = 'facility_reservations';
 

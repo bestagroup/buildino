@@ -10,7 +10,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class GuestVisit extends Model
 {
-    use HasFactory;
+    use HasFactory, \App\Models\Concerns\LocksElapsedRecords;
+
+    public function hasElapsed(): bool
+    {
+        $end = $this->getRawOriginal('expected_exit_at');
+        return $end !== null && \Carbon\CarbonImmutable::parse($end, config('app.timezone'))->lte(now());
+    }
 
     protected $table = 'guest_visits';
 

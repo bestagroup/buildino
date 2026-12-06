@@ -42,6 +42,8 @@ final class FacilityWalletPaymentService
                 ->lockForUpdate()
                 ->findOrFail($reservation->getKey());
 
+            $reservation->assertTimeIsOpen();
+
             if ((int) $reservation->user_id !== (int) $actor->getKey()) {
                 throw ValidationException::withMessages([
                     'user' => 'Only the reservation owner can pay this reservation.',

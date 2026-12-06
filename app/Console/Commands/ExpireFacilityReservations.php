@@ -18,6 +18,19 @@ class ExpireFacilityReservations extends Command
             ->where('expires_at', '<=', now())
             ->update(['status' => 'expired']);
 
+        FacilityReservation::query()->with('buildingFacility.building')
+            ->whereIn('status', ['pending', 'payment_pending', 'approved', 'confirmed'])
+            ->chunkById(200, function ($rows): void {
+                foreach ($rows as $row) {
+                    if ($row->hasElapsed()) {
+                        FacilityReservation::whereKey($row->id)->where('status', $row->status->value)
+                            ->whereDate('reservation_date', $row->reservation_date->toDateString())
+                            ->where('end_time', $row->end_time)
+                            ->update(['status' => in_array($row->status->value, ['approved', 'confirmed'], true) ? 'completed' : 'expired']);
+                    }
+                }
+            });
+
         return self::SUCCESS;
     }
 }
