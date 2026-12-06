@@ -602,6 +602,36 @@ class GuestVisitFlowTest extends TestCase
         $this->travelBack();
     }
 
+    public function test_untimed_visits_expire_exactly_three_days_after_registration(): void
+    {
+        $actor = $this->createUser('09122227003', 'legacy-expiry@example.test');
+        $unit = $this->createStructure('LEGACY-EXP')['unit'];
+        $this->travelTo(now()->startOfSecond());
+        $guest = \App\Models\Guest::create(['first_name' => 'Legacy', 'last_name' => 'Guest']);
+        $base = ['guest_id' => $guest->id, 'unit_id' => $unit->id, 'registered_by' => $actor->id];
+        $visit = GuestVisit::create($base + ['status' => GuestVisitStatus::Invited]);
+        $entered = GuestVisit::create($base + ['status' => GuestVisitStatus::Entered]);
+        $cancelled = GuestVisit::create($base + ['status' => GuestVisitStatus::Cancelled]);
+        $timed = GuestVisit::create($base + ['status' => GuestVisitStatus::Invited, 'expected_exit_at' => now()->addDays(5)]);
+        $this->travel(3)->days();
+        $this->travel(-1)->seconds();
+        $this->assertFalse($visit->hasElapsed());
+        $this->travel(1)->seconds();
+        $this->assertTrue($visit->hasElapsed());
+        try {
+            app(\App\Services\GuestVisitService::class)->update($visit, ['expected_exit_at' => now()->addDay()]);
+            $this->fail('Expired legacy visit extended');
+        } catch (\Illuminate\Validation\ValidationException) {
+            $this->assertNull($visit->fresh()->expected_exit_at);
+        }
+        $this->artisan('domain:expire-guest-visits')->assertSuccessful();
+        $this->assertSame(GuestVisitStatus::Expired, $visit->fresh()->status);
+        $this->assertSame(GuestVisitStatus::Expired, $entered->fresh()->status);
+        $this->assertSame(GuestVisitStatus::Cancelled, $cancelled->fresh()->status);
+        $this->assertSame(GuestVisitStatus::Invited, $timed->fresh()->status);
+        $this->travelBack();
+    }
+
     private function createUser(
         string $mobile,
         string $email

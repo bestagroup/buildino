@@ -14,8 +14,18 @@ class GuestVisit extends Model
 
     public function hasElapsed(): bool
     {
+        return $this->effectiveExpiresAt()?->lte(now()) ?? false;
+    }
+
+    public function effectiveExpiresAt(): ?\Carbon\CarbonImmutable
+    {
         $end = $this->getRawOriginal('expected_exit_at');
-        return $end !== null && \Carbon\CarbonImmutable::parse($end, config('app.timezone'))->lte(now());
+        if ($end !== null) {
+            return \Carbon\CarbonImmutable::parse($end, config('app.timezone'));
+        }
+
+        $created = $this->getRawOriginal('created_at');
+        return $created === null ? null : \Carbon\CarbonImmutable::parse($created, config('app.timezone'))->addDays(3);
     }
 
     protected $table = 'guest_visits';

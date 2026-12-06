@@ -16,14 +16,12 @@ class ExpireGuestVisits extends Command
     {
         $count = GuestVisit::query()
             ->whereIn('status', [GuestVisitStatus::Invited->value, GuestVisitStatus::Entered->value])
-            ->whereNotNull(
-                'expected_exit_at'
-            )
-            ->where(
-                'expected_exit_at',
-                '<=',
-                now()
-            )
+            ->where(function ($query): void {
+                $query->where('expected_exit_at', '<=', now())
+                    ->orWhere(function ($legacy): void {
+                        $legacy->whereNull('expected_exit_at')->where('created_at', '<=', now()->subDays(3));
+                    });
+            })
             ->update([
                 'status' => GuestVisitStatus::Expired->value,
             ]);

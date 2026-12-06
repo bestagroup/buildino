@@ -10,6 +10,7 @@ class GuestVisitResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
+            'effective_expires_at' => $this->effectiveExpiresAt()?->toISOString(),
             'is_read_only' => $this->hasElapsed(),
             'id' => $this->id,
             'guest_id' => $this->guest_id,
