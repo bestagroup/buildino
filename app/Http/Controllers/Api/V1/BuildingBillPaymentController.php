@@ -20,7 +20,7 @@ class BuildingBillPaymentController extends Controller
     public function inquire(Request $request, Building $building, PermissionChecker $permissions, \App\Services\Bills\BillInquiryService $service)
     {
         abort_unless($permissions->allows($request->user(), 'building-bills.create', $building), 403);
-        $data = $request->validate(['bill_type' => ['required', 'in:electricity,water'], 'bill_identifier' => ['required', 'string', 'regex:/^[0-9]{6,30}$/']]);
+        $data = $request->validate(['bill_type' => ['required', 'in:electricity,water,gas'], 'bill_identifier' => ['required', 'string', 'regex:/^[0-9]{6,30}$/']]);
         return response()->json(['data' => $service->inquire($building, (int) $request->user()->id, $data)]);
     }
 
@@ -62,7 +62,7 @@ class BuildingBillPaymentController extends Controller
         );
 
         $data = $request->validated();
-        if (in_array($data['bill_type'], ['electricity', 'water'], true)) {
+        if (in_array($data['bill_type'], ['electricity', 'water', 'gas'], true)) {
             $data = app(\App\Services\Bills\BillInquiryService::class)->resolve((string) $request->input('inquiry_token', ''), $building, (int) $request->user()->id, $data);
         }
 

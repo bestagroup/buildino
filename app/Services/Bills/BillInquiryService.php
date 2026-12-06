@@ -12,6 +12,8 @@ final class BillInquiryService
     public function inquire(Building $building, int $userId, array $data): array
     {
         $url = config('bill_inquiry.endpoints.'.$data['bill_type']);
+        $field = config('bill_inquiry.identifier_fields.'.$data['bill_type']);
+        abort_unless(is_string($field) && $field !== '', 503, 'استعلام این نوع قبض هنوز تنظیم نشده است.');
         $key = config('bill_inquiry.key');
         abort_unless($url && $key && str_starts_with($url, 'https://'), 503, 'سرویس استعلام قبض هنوز تنظیم نشده است.');
         $method = strtoupper(config('bill_inquiry.method'));
@@ -20,7 +22,7 @@ final class BillInquiryService
             $response = Http::acceptJson()->withHeaders([
                 config('bill_inquiry.header') => trim(config('bill_inquiry.prefix').' '.$key),
             ])->connectTimeout(5)->timeout(20)->withoutRedirecting()->send($method, $url, [
-                $method === 'GET' ? 'query' : 'json' => [config('bill_inquiry.identifier_field') => $data['bill_identifier']],
+                $method === 'GET' ? 'query' : 'json' => [$field => $data['bill_identifier']],
             ]);
         } catch (\Illuminate\Http\Client\ConnectionException $e) {
             abort(502, 'ارتباط با سرویس استعلام برقرار نشد؛ دوباره تلاش کنید.');

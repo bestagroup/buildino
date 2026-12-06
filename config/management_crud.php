@@ -3202,6 +3202,7 @@ return [
                 ]
             ]
         ],
+        'bill-inquiry' => ['permission' => 'building-bills.create', 'permission_scope' => 'any', 'group' => 'finance', 'title' => 'استعلام قبوض', 'description' => 'استعلام مبلغ و دوره قبض آب، برق و گاز', 'context' => []],
         'bill-payments' => [
         'permission' => 'building-bills.view',
         'permission_scope' => 'any',

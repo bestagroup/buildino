@@ -112,6 +112,12 @@ class ManagementOperationsController extends Controller
             $configuration
         );
 
+        if ($resource === 'bill-inquiry') {
+            $ids = app(\App\Services\Security\BuildingPermissionScopeService::class)->buildingIds(request()->user(), 'building-bills.create');
+            $buildings = \App\Models\Building::query()->when($ids !== null, fn ($q) => $q->whereIn('id', $ids ?? []))->orderBy('title')->get(['id', 'title', 'complex_id'])->filter(fn ($b) => $permissions->allows(request()->user(), 'building-bills.create', $b));
+            return view('management.bill-inquiry', compact('buildings'));
+        }
+
         if ($resource === 'subscriptions') {
             return redirect()->route('management.subscriptions.index');
         }

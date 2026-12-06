@@ -20,21 +20,10 @@ const view = ref<'list' | 'detail' | 'editor'>('list'), selected = ref<CrudRecor
 const form = ref<CrudRecord>({}), errors = ref<Record<string, string[]>>({}), discard = ref(false), deleting = ref(false);
 const page = ref(1), lastPage = ref(1), total = ref(0), operation = ref<NonNullable<CrudResource['actions']>[number] | null>(null);
 let ticket = 0, disposed = false, snapshot = '', initializingForm = false;
-const inquiryMode = computed(() => props.resourceKey === 'bill-payments' && !operation.value && ['electricity', 'water'].includes(String(form.value.bill_type)));
+const inquiryMode = computed(() => props.resourceKey === 'bill-payments' && !operation.value && ['electricity', 'water', 'gas'].includes(String(form.value.bill_type)));
 const inquiry = ref<{ amount: number; details: Record<string, string>; inquiry_token: string } | null>(null);
 const inquiring = ref(false);
 watch(() => [buildingId.value, form.value.bill_type, form.value.bill_identifier], () => { inquiry.value = null; form.value.inquiry_token = null; }, { flush: 'sync' });
-async function inquireBill() {
-    if (inquiring.value || busy.value) return;
-    inquiring.value = true; error.value = ''; inquiry.value = null;
-    const key = JSON.stringify([buildingId.value, form.value.bill_type, form.value.bill_identifier]);
-    try {
-        const result = await apiRequest<{data: {amount: number; details: Record<string, string>; inquiry_token: string}}>(`/api/v1/buildings/${buildingId.value}/bill-payments/inquiry`, { csrfToken: props.csrfToken, method: 'POST', body: JSON.stringify({bill_type: form.value.bill_type, bill_identifier: form.value.bill_identifier}) });
-        if (key !== JSON.stringify([buildingId.value, form.value.bill_type, form.value.bill_identifier])) return;
-        inquiry.value = result.data; form.value.amount = result.data.amount; form.value.inquiry_token = result.data.inquiry_token;
-    } catch (e) { error.value = e instanceof Error ? e.message : 'استعلام انجام نشد.'; }
-    finally { inquiring.value = false; }
-}
 const expenseMode = computed(() => props.resourceKey === 'expenses' && !operation.value);
 const billItems = computed<InvoiceItem[]>({ get: () => (form.value.items || []) as InvoiceItem[], set: value => { form.value.items = value; } });
 const billUnits = computed(() => props.workspace.units.filter(unit => String(unit.building_id) === buildingId.value && (!form.value.block_id || String(unit.block_id) === String(form.value.block_id))));
@@ -310,7 +299,7 @@ onBeforeUnmount(() => { disposed = true; ticket++; window.removeEventListener('b
         <section v-else-if="view === 'editor'" class="ownership-card finance-editor" aria-labelledby="finance-record-editor-title" :aria-busy="busy"><div class="ownership-card__heading ownership-card__heading--split finance-heading"><div><h3 id="finance-record-editor-title" tabindex="-1">{{ operation?.title || (editing ? 'ویرایش · ' : 'ثبت · ') + title }}</h3><p>{{ scopeLabel }}</p></div><button type="button" class="ownership-button" :disabled="busy" @click="closeEditor()">بازگشت</button></div>
             <nav class="ownership-flow" :style="{ '--finance-steps': steps.length }" aria-label="مراحل ثبت"><span v-for="(label, index) in steps" :key="label" :class="{ 'is-current': step === index, 'is-complete': step > index }" :aria-current="step === index ? 'step' : undefined"><b>{{ index + 1 }}</b>{{ label }}</span></nav><h4 id="finance-record-step-title" tabindex="-1">{{ steps[step] }}</h4>
             <p v-if="automaticExpenseScope" class="finance-hint" data-expense-scope>دامنه هزینه: {{ scopeLabel }} · {{ expenseScopeLabel }}</p>
-            <section v-if="inquiryMode" class="ownership-card"><button type="button" class="ownership-button" :disabled="inquiring || busy" @click="inquireBill">{{ inquiring ? 'در حال استعلام…' : 'استعلام قبض' }}</button><dl v-if="inquiry" class="finance-review"><dt>مبلغ بدهی (ریال)</dt><dd>{{ money(inquiry.amount) }}</dd><dt>تاریخ صدور قبض</dt><dd>{{ inquiry.details.date }}</dd><dt>شروع دوره</dt><dd>{{ inquiry.details['info.previousReadingDate'] }}</dd><dt>پایان دوره</dt><dd>{{ inquiry.details['info.currentReadingDate'] }}</dd><dt>شماره دوره</dt><dd>{{ inquiry.details['info.period'] }}</dd></dl><p class="finance-hint">استعلام فقط اطلاعات قبض را دریافت می‌کند و برداشت از کیف پول انجام نمی‌دهد. اعتبار نتیجه ۱۰ دقیقه است.</p></section>
+            <section v-if="inquiryMode" class="ownership-card"><a class="ownership-button" href="/management/operations/bill-inquiry">استعلام و ثبت درخواست پرداخت در بخش استعلام قبوض</a></section>
             <form id="finance-record-form" novalidate @submit.prevent="submit"><fieldset :disabled="busy || uncertain"><DynamicForm v-if="!expenseMode && (categoryMode || step < steps.length - 1)" v-model="form" :fields="activeFields" :mode="editing ? 'edit' : 'create'" lookup-base="/management/lookups" :csrf-token="csrfToken" :errors="errors" :group-optional="false" @loading="lookupLoading = $event" /><template v-else-if="step === steps.length - 1"><dl class="finance-review"><dt>{{ categoryMode ? 'دامنه استفاده' : 'ساختمان' }}</dt><dd>{{ scopeLabel }}</dd><template v-for="item in review" :key="item.label"><dt>{{ item.label }}</dt><dd>{{ item.value }}</dd></template><template v-if="operation && !fields.length"><dt>سند</dt><dd>{{ selected ? rowTitle(selected) : '' }}</dd></template></dl><p v-if="categoryMode" class="finance-hint">این دسته پس از ثبت، فقط در همین ساختمان قابل استفاده است. غیرفعال‌کردن دسته اصلی، انتخاب زیر دسته‌های آن را نیز متوقف می‌کند.</p><p v-else-if="operation?.confirm" class="finance-hint">{{ operation.confirm }}</p><p v-else-if="resourceKey === 'wallet-payouts' || resourceKey === 'bill-payments'" class="finance-hint">ثبت این درخواست، مبلغ را در کیف پول ساختمان مسدود می‌کند. پیش از تأیید، مبلغ و اطلاعات مقصد را بررسی کنید.</p><p v-else-if="resourceKey === 'loyalty-rules'" class="finance-hint">نسخه جدیدی از قاعده ساخته می‌شود؛ سوابق نسخه‌های قبلی حفظ می‌شوند.</p></template>
                 <template v-if="expenseMode">
                     <DynamicForm v-if="step === 0" :csrf-token="csrfToken" :mode="editing ? 'edit' : 'create'" lookup-base="/management/lookups" v-model="form" :fields="billHeadFields" :errors="errors" :group-optional="false" />

@@ -284,6 +284,19 @@ class ManagementUiUxAccessTest extends TestCase
         $this->assertDatabaseCount('announcements', 2);
     }
 
+    public function test_bill_inquiry_page_shows_only_authorized_buildings(): void
+    {
+        $building = $this->createBuildingGraph()['building'];
+        $this->createBuildingGraph();
+        $actor = $this->createUser();
+        $this->grant($actor->id, ['reports.dashboard.view', 'building-bills.create'], $building);
+        $this->actingAs($actor)->get('/management/operations/bill-inquiry')->assertOk()
+            ->assertViewHas('buildings', fn ($items) => $items->count() === 1 && $items->first()->id === $building->id);
+        $denied = $this->createUser();
+        $this->grant($denied->id, ['reports.dashboard.view'], $building);
+        $this->actingAs($denied)->get('/management/operations/bill-inquiry')->assertForbidden();
+    }
+
     private function grant(
         int $userId,
         array $permissionNames,
