@@ -17,7 +17,7 @@
     let selected = null, accessAction = null, busy = false, searchTimer;
     const building = () => buildings.get(fields[0].value);
     const unit = () => fields[3].value;
-    const expired = row => Boolean(row.is_read_only || (row.effective_expires_at || row.expected_exit_at) && new Date(row.effective_expires_at || row.expected_exit_at).getTime() <= Date.now());
+    const expired = row => Boolean(row.is_read_only || (row.status === 'entered' ? row.presence_deadline && new Date(row.presence_deadline).getTime() <= Date.now() : (row.effective_expires_at || row.expected_exit_at) && new Date(row.effective_expires_at || row.expected_exit_at).getTime() <= Date.now()));
     const value = key => form.elements.namedItem(key).value.trim();
     const message = (kind, text = '') => { for (const key of ['error', 'success']) { $(key).hidden = key !== kind || !text; $(key).textContent = key === kind ? text : ''; } };
     const report = error => {
@@ -94,7 +94,7 @@
             page = payload.meta?.current_page || 1; lastPage = payload.meta?.last_page || 1;
             $('list-status').textContent = payload.data.length ? `${number(payload.meta?.total ?? payload.data.length)} مراجعه` : 'مراجعه‌ای با این شرایط پیدا نشد.';
             for (const row of payload.data) {
-                const el = card(guestName(row), [`ورود مورد انتظار: ${date(row.expected_entry_at)}`, `خروج مورد انتظار: ${date(row.effective_expires_at || row.expected_exit_at)}`]);
+                const el = card(guestName(row), [`ورود مورد انتظار: ${date(row.expected_entry_at)}`, `خروج مورد انتظار: ${date(row.effective_expires_at || row.expected_exit_at)}`, row.exit_overdue ? '⚠ خروج مهمان ثبت نشده است؛ پیگیری و ثبت خروج لازم است.' : '', row.auto_expired_at ? 'انقضای خودکار توسط سامانه' : '']);
                 const meta = node('div', 'ownership-record__meta'); meta.append(node('span', row.status === 'entered' ? 'is-primary' : '', expired(row) ? 'پایان‌یافته؛ فقط مشاهده' : statuses[row.status] || 'نامشخص'));
                 el.append(meta, button('مجوز و جزئیات', () => { if (!busy) openDetail(row.id); })); $('list').append(el);
             }

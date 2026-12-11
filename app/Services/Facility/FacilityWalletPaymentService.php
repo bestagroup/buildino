@@ -43,6 +43,9 @@ final class FacilityWalletPaymentService
                 ->findOrFail($reservation->getKey());
 
             $reservation->assertTimeIsOpen();
+            if ($reservation->paymentDeadline()?->lte(now())) {
+                throw ValidationException::withMessages(['payment' => ['مهلت پرداخت پایان یافته است؛ رزرو جدید ثبت کنید.']]);
+            }
 
             if ((int) $reservation->user_id !== (int) $actor->getKey()) {
                 throw ValidationException::withMessages([
@@ -105,11 +108,13 @@ final class FacilityWalletPaymentService
             if ($reservation->approval_type === ReservationApprovalType::Automatic) {
                 $reservation->update([
                     'status' => ReservationStatus::Approved,
+                    'expires_at' => null,
                     'approved_at' => now(),
                 ]);
             } else {
                 $reservation->update([
                     'status' => ReservationStatus::Pending,
+                    'expires_at' => null,
                 ]);
             }
 

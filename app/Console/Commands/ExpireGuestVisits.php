@@ -14,17 +14,19 @@ class ExpireGuestVisits extends Command
 
     public function handle(): int
     {
-        $count = GuestVisit::query()
-            ->whereIn('status', [GuestVisitStatus::Invited->value, GuestVisitStatus::Entered->value])
-            ->where(function ($query): void {
-                $query->where('expected_exit_at', '<=', now())
-                    ->orWhere(function ($legacy): void {
-                        $legacy->whereNull('expected_exit_at')->where('created_at', '<=', now()->subDays(3));
-                    });
-            })
-            ->update([
-                'status' => GuestVisitStatus::Expired->value,
-            ]);
+        $count = 0;
+        GuestVisit::query()->whereIn('status', [GuestVisitStatus::Invited->value, GuestVisitStatus::Entered->value])
+            ->chunkById(100, function ($visits) use (&$count): void {
+                foreach ($visits as $candidate) {
+                    $count += \Illuminate\Support\Facades\DB::transaction(function () use ($candidate): int {
+                        $visit = GuestVisit::query()->lockForUpdate()->find($candidate->id);
+                        if (!$visit || !in_array($visit->status, [GuestVisitStatus::Invited, GuestVisitStatus::Entered], true) || !$visit->hasElapsed()) return 0;
+                        // Lifecycle metadata bypasses the immutable-history guard only here.
+                        GuestVisit::query()->whereKey($visit->id)->update(['status' => GuestVisitStatus::Expired->value, 'auto_expired_at' => now()]);
+                        return 1;
+                    }, 3);
+                }
+            });
 
         $this->info(
             sprintf(

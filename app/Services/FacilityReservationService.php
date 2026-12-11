@@ -165,6 +165,7 @@ class FacilityReservationService
                     : ReservationApprovalType::Manual,
                 'description' => $data['description'] ?? null,
                 'approved_at' => $approvedAt,
+                'expires_at' => $requiresPayment ? now()->addMinutes(max(1, min(1440, (int) config('facility_booking.payment_timeout_minutes', 15))))->min($startAt)->setTimezone(config('app.timezone')) : null,
             ];
 
             $reservation = FacilityReservation::query()->create(
@@ -597,7 +598,7 @@ class FacilityReservationService
             ->where('building_facility_id', $facility->getKey())
             ->where('unit_id', $unit->getKey())
             ->when($ignoreReservationId !== null, fn ($query) => $query->whereKeyNot($ignoreReservationId))
-            ->whereIn('status', $this->blockingStatuses());
+            ->whereIn('status', $this->blockingStatuses())->withLivePaymentHold();
 
         if ((int) $rule->max_reservation_per_unit > 0
             && (clone $base)->whereDate('reservation_date', $date->toDateString())->count()
@@ -647,7 +648,7 @@ class FacilityReservationService
         $query = FacilityReservation::query()
             ->where('building_facility_id', $facility->getKey())
             ->whereDate('reservation_date', $date->toDateString())
-            ->whereIn('status', $this->blockingStatuses())
+            ->whereIn('status', $this->blockingStatuses())->withLivePaymentHold()
             ->where('start_time', '<', $endTime)
             ->where('end_time', '>', $startTime)
             ->when($ignoreReservationId !== null, fn ($query) => $query->whereKeyNot($ignoreReservationId))

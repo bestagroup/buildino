@@ -297,6 +297,41 @@ class ManagementUiUxAccessTest extends TestCase
         $this->actingAs($denied)->get('/management/operations/bill-inquiry')->assertForbidden();
     }
 
+    public function test_block_publication_is_idempotent_and_reports_unit_reads(): void
+    {
+        $graph = $this->createBuildingGraph();
+        $other = $this->createBuildingGraph();
+        $manager = $this->createUser();
+        $resident = $this->createUser();
+        $this->grant($manager->id, ['announcements.view', 'announcements.update'], $graph['building']);
+        \App\Models\UnitOwnership::create(['unit_id'=>$graph['unit']->id,'user_id'=>$resident->id,'ownership_percentage'=>100,'is_active'=>true,'starts_at'=>today()]);
+        $notice = \App\Models\Announcement::create(['building_id'=>$graph['building']->id,'title'=>'Water','content'=>'Water outage','is_active'=>true]);
+        $this->actingAs($manager)->postJson("/api/v1/announcements/{$notice->id}/publish", ['block_id'=>$other['block']->id])->assertForbidden();
+        $this->postJson("/api/v1/announcements/{$notice->id}/publish", ['block_id'=>$graph['block']->id])->assertOk()->assertJsonCount(1, 'data');
+        $this->postJson("/api/v1/announcements/{$notice->id}/publish", ['block_id'=>$graph['block']->id])->assertOk();
+        $this->assertDatabaseCount('announcement_deliveries', 1);
+        $delivery = \Illuminate\Support\Facades\DB::table('announcement_deliveries')->first();
+        $this->assertNotNull($delivery->notification_log_id);
+        $this->actingAs($resident)->postJson("/api/v1/notifications/{$delivery->notification_log_id}/read")->assertOk();
+        $response = $this->actingAs($manager)->getJson("/api/v1/announcements/{$notice->id}/deliveries")->assertOk();
+        $this->assertNotNull($response->json('data.0.read_at'));
+        $this->patchJson("/api/v1/announcements/{$notice->id}", ['title'=>'Changed'])->assertUnprocessable();
+    }
+
+    public function test_departure_warning_returns_unit_debt_and_is_scoped(): void
+    {
+        $graph = $this->createBuildingGraph();
+        $actor = $this->createUser();
+        $resident = $this->createUser();
+        $this->grant($actor->id, ['unit-occupancies.update'], $graph['building']);
+        $occupancy = \App\Models\UnitOccupancy::create(['unit_id'=>$graph['unit']->id,'user_id'=>$resident->id,'occupancy_type'=>'resident','starts_at'=>today(),'is_active'=>true]);
+        $period = \App\Models\ChargePeriod::create(['building_id'=>$graph['building']->id,'title'=>'Current','due_date'=>today()->endOfMonth(),'period_start'=>today()->startOfMonth(),'period_end'=>today()->endOfMonth(),'status'=>'issued']);
+        $period->unitInvoices()->create(['building_id'=>$graph['building']->id,'unit_id'=>$graph['unit']->id,'invoice_number'=>'DEPARTURE-1','due_date'=>today()->endOfMonth(),'issue_date'=>today(),'total_amount'=>500,'outstanding_amount'=>500,'status'=>'issued']);
+        $this->actingAs($actor)->getJson("/api/v1/unit-occupancies/{$occupancy->id}/departure-debt?ends_at=".today()->toDateString())->assertOk()->assertJsonPath('data.periods.0.amount',500);
+        $this->assertTrue($occupancy->fresh()->is_active);
+        $this->actingAs($resident)->getJson("/api/v1/unit-occupancies/{$occupancy->id}/departure-debt?ends_at=".today()->toDateString())->assertForbidden();
+    }
+
     private function grant(
         int $userId,
         array $permissionNames,

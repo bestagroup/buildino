@@ -53,10 +53,34 @@ class AnnouncementController extends Controller
         return response()->json(['data' => $action->execute($announcement, $request->validated())]);
     }
 
+    public function publish(Request $request, Announcement $announcement, \App\Services\Announcements\PublishAnnouncement $publisher): JsonResponse
+    {
+        $this->authorize('update', $announcement);
+        $data = $request->validate(['block_id' => ['nullable', 'integer']]);
+        $publisher->execute($announcement, $data['block_id'] ?? null);
+        return $this->deliveryReport($announcement);
+    }
+
+    public function deliveryReport(Announcement $announcement): JsonResponse
+    {
+        $this->authorize('view', $announcement);
+        $rows = \Illuminate\Support\Facades\DB::table('announcement_deliveries as d')
+            ->join('units as u', 'u.id', '=', 'd.unit_id')->leftJoin('notification_logs as n', 'n.id', '=', 'd.notification_log_id')
+            ->where('d.announcement_id', $announcement->id)->select('u.id', 'u.unit_number')
+            ->selectRaw('COUNT(d.user_id) as recipients, COUNT(n.id) as delivered, MIN(n.read_at) as read_at')->groupBy('u.id', 'u.unit_number')->get();
+        return response()->json(['data' => $rows]);
+    }
+
     public function destroy(Announcement $announcement): JsonResponse
     {
         $this->authorize('delete', $announcement);
-        $announcement->delete();
+        \Illuminate\Support\Facades\DB::transaction(function () use ($announcement): void {
+            $announcement = Announcement::query()->lockForUpdate()->findOrFail($announcement->id);
+            if (\Illuminate\Support\Facades\DB::table('announcement_deliveries')->where('announcement_id', $announcement->id)->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['announcement' => ['سوابق اطلاعیه منتشرشده قابل حذف نیست.']]);
+            }
+            $announcement->delete();
+        });
         return response()->json(status: 204);
     }
 }

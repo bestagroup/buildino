@@ -195,6 +195,18 @@
         if (row.wallet_payment) $('detail-body').append(card('پرداخت کیف پول', [`مبلغ: ${money(row.wallet_payment.amount)} · ${row.wallet_payment.status === 'paid' ? 'پرداخت‌شده' : 'وضعیت پرداخت: ' + row.wallet_payment.status}`, `تاریخ پرداخت: ${dateTime(row.wallet_payment.paid_at)}`]));
         for (const item of row.cancellations || []) $('detail-body').append(card('سابقه لغو', [item.reason, `هزینه لغو: ${money(item.cancellation_fee)} · مبلغ بازپرداخت: ${money(item.refund_amount)}`, `وضعیت بازپرداخت: ${{ pending: 'در انتظار بازپرداخت', refunded: 'بازپرداخت‌شده', cancelled: 'لغوشده', failed: 'ناموفق' }[item.refund_status] || 'بازپرداختی ثبت نشده'}`]));
         $('actions').replaceChildren();
+        if (row.payment_deadline) {
+            const countdown = make('p', 'reservation-status', '');
+            $('detail-body').append(countdown);
+            const update = () => {
+                const remaining = Math.max(0, Math.ceil((new Date(row.payment_deadline).getTime() - Date.now()) / 1000));
+                countdown.textContent = remaining ? `مهلت پرداخت: ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}` : 'مهلت پرداخت تمام شد؛ ظرفیت آزاد است.';
+                if (!remaining) $('actions').querySelectorAll('button').forEach(button => button.disabled = true);
+                return remaining;
+            };
+            update();
+            const timer = setInterval(() => { if (!countdown.isConnected || !update()) clearInterval(timer); }, 1000);
+        }
         if (!row.is_read_only && row.status === 'payment_pending' && owned(row) && !row.wallet_payment) $('actions').append(button('ادامه و پرداخت از کیف پول', () => {
             closeForms(); $('pay-form').reset(); $('pay-form').hidden = false; $('pay-amount').textContent = `مبلغ قابل برداشت: ${money(row.final_amount)}`; input($('pay-form'), 'payer_source').focus();
         }));

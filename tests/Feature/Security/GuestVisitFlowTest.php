@@ -626,9 +626,34 @@ class GuestVisitFlowTest extends TestCase
         }
         $this->artisan('domain:expire-guest-visits')->assertSuccessful();
         $this->assertSame(GuestVisitStatus::Expired, $visit->fresh()->status);
-        $this->assertSame(GuestVisitStatus::Expired, $entered->fresh()->status);
+        $this->assertSame(GuestVisitStatus::Entered, $entered->fresh()->status);
         $this->assertSame(GuestVisitStatus::Cancelled, $cancelled->fresh()->status);
         $this->assertSame(GuestVisitStatus::Invited, $timed->fresh()->status);
+        $this->travelBack();
+    }
+
+    public function test_late_exit_is_allowed_and_unclosed_presence_expires_after_ten_days_from_entry(): void
+    {
+        $actor = $this->createUser('09122227004', 'late-exit@example.test');
+        $unit = $this->createStructure('LATE-EXIT')['unit'];
+        $service = app(\App\Services\GuestVisitService::class);
+        $this->travelTo(now()->startOfSecond());
+        $payload = ['guest' => ['first_name' => 'Late', 'last_name' => 'Guest'], 'expected_exit_at' => now()->addHour()];
+        $visit = $service->register($unit, $actor, $payload);
+        $other = $service->register($unit, $actor, $payload);
+        $service->recordEntry($visit, $actor, []);
+        $service->recordEntry($other, $actor, []);
+        $this->travel(2)->hours();
+        $this->artisan('domain:expire-guest-visits')->assertSuccessful();
+        $this->assertSame(GuestVisitStatus::Entered, $visit->fresh()->status);
+        $exit = $service->recordExit($visit, $actor, []);
+        $this->assertStringContainsString('خروج با تأخیر', $exit->notes);
+        $this->travel(10)->days();
+        $this->artisan('domain:expire-guest-visits')->assertSuccessful();
+        $this->assertSame(GuestVisitStatus::Expired, $other->fresh()->status);
+        $this->assertNotNull($other->fresh()->auto_expired_at);
+        $this->assertSame(GuestVisitStatus::Exited, $visit->fresh()->status);
+        $this->assertSame(1, $other->guestAccessLogs()->count());
         $this->travelBack();
     }
 

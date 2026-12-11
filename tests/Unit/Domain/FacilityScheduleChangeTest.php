@@ -67,6 +67,25 @@ class FacilityScheduleChangeTest extends TestCase
         $this->assertDatabaseCount('reservation_wallet_payments', 0);
     }
 
+    public function test_payment_hold_expires_and_releases_capacity_without_waiting_for_scheduler(): void
+    {
+        [$facility, , $slot, $existing, $actor] = $this->scenario();
+        $facility->update(['requires_payment' => true]);
+        config(['facility_booking.payment_timeout_minutes' => 5]);
+        $pending = app(FacilityReservationService::class)->create([
+            'building_facility_id'=>$facility->id, 'facility_time_slot_id'=>$slot->id,
+            'unit_id'=>$existing->unit_id, 'user_id'=>$actor->id, 'reservation_date'=>'2026-12-06',
+        ]);
+        $this->assertSame(ReservationStatus::PaymentPending, $pending->status);
+        $this->assertTrue($pending->expires_at->equalTo(now()->addMinutes(5)));
+        $this->travel(5)->minutes();
+        $availability = app(FacilityAvailabilityService::class)->forDate($facility->fresh(), '2026-12-06');
+        $this->assertSame(1, $availability['slots'][0]['reserved_count']);
+        $this->invalid(fn () => app(\App\Services\Facility\FacilityWalletPaymentService::class)->pay($pending, $actor, \App\Enums\FacilityWalletPayerSource::UnitWallet));
+        $this->artisan('domain:expire-facility-reservations')->assertSuccessful();
+        $this->assertSame(ReservationStatus::Expired, $pending->fresh()->status);
+    }
+
     private function preview(callable $action): array
     {
         try {

@@ -218,6 +218,8 @@ Route::prefix('v1')
             [UnitOccupancyController::class, 'update']
         );
 
+        Route::get('unit-occupancies/{unitOccupancy}/departure-debt', [UnitOccupancyController::class, 'departureDebt']);
+
         Route::post(
             'unit-occupancies/{unitOccupancy}/end',
             [UnitOccupancyController::class, 'end']
@@ -698,6 +700,9 @@ Route::prefix('v1')
         );
 
         Route::apiResource('expense-categories', \App\Http\Controllers\Api\V1\ExpenseCategoryController::class)->only(['index', 'store', 'update']);
+
+        Route::post('announcements/{announcement}/publish', [AnnouncementController::class, 'publish']);
+        Route::get('announcements/{announcement}/deliveries', [AnnouncementController::class, 'deliveryReport']);
 
         Route::apiResources([
             'expenses' => BuildingExpenseController::class,

@@ -310,7 +310,11 @@
         const endDate = readDate(endForm, 'ends_at');
         if (ending.starts_at && endDate < ending.starts_at) { closeEnd(); message('error', 'تاریخ پایان نمی‌تواند پیش از تاریخ شروع باشد.'); return; }
         busy = true; $('end-confirm').disabled = true;
-        try { await request(`${config.apiBase}/unit-occupancies/${ending.id}/end`, { method: 'POST', body: JSON.stringify({ ends_at: endDate }) }); closeEnd(); await loadRecords(); message('success', 'سکونت پایان یافت و در سوابق واحد باقی ماند.'); }
+        try {
+            const debt = await request(`${config.apiBase}/unit-occupancies/${ending.id}/departure-debt?ends_at=${encodeURIComponent(endDate)}`);
+            const lines = debt.data.periods.map(row => `${row.title}: ${Number(row.amount).toLocaleString('fa-IR')} ${debt.data.currency === 'IRT' ? 'تومان' : 'ریال'}${row.is_final ? '' : ' (غیرقطعی؛ محاسبه و صدور دوره باید تکمیل شود)'}`);
+            if (!window.confirm([debt.data.message, ...lines, 'پایان سکونت ثبت شود؟'].join('\n'))) return;
+            await request(`${config.apiBase}/unit-occupancies/${ending.id}/end`, { method: 'POST', body: JSON.stringify({ ends_at: endDate }) }); closeEnd(); await loadRecords(); message('success', 'سکونت پایان یافت و در سوابق واحد باقی ماند.'); }
         catch (error) { closeEnd(); report(error); }
         finally { busy = false; $('end-confirm').disabled = false; }
     };

@@ -14,6 +14,10 @@ class GuestVisit extends Model
 
     public function hasElapsed(): bool
     {
+        if ($this->getRawOriginal('auto_expired_at') !== null) return true;
+        if ($this->getRawOriginal('status') === \App\Enums\GuestVisitStatus::Entered->value) {
+            return $this->presenceDeadline()?->lte(now()) ?? false;
+        }
         return $this->effectiveExpiresAt()?->lte(now()) ?? false;
     }
 
@@ -28,9 +32,16 @@ class GuestVisit extends Model
         return $created === null ? null : \Carbon\CarbonImmutable::parse($created, config('app.timezone'))->addDays(3);
     }
 
+    public function presenceDeadline(): ?\Carbon\CarbonImmutable
+    {
+        $entry = $this->guestAccessLogs()->where('action', 'entry')->max('occurred_at');
+        return $entry ? \Carbon\CarbonImmutable::parse($entry, config('app.timezone'))->addDays(10) : null;
+    }
+
     protected $table = 'guest_visits';
 
     protected $fillable = [
+        'auto_expired_at',
         'guest_id',
         'unit_id',
         'registered_by',
@@ -43,6 +54,7 @@ class GuestVisit extends Model
     protected function casts(): array
     {
         return [
+            'auto_expired_at' => 'datetime',
             'expected_entry_at' => 'datetime',
             'expected_exit_at' => 'datetime',
             'status' => GuestVisitStatus::class,

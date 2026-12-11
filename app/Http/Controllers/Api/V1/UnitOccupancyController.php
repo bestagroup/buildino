@@ -153,6 +153,25 @@ class UnitOccupancyController extends Controller
         );
     }
 
+    public function departureDebt(\Illuminate\Http\Request $request, UnitOccupancy $unitOccupancy): \Illuminate\Http\JsonResponse
+    {
+        $this->authorize('update', $unitOccupancy);
+        $data = $request->validate(['ends_at' => ['required', 'date']]);
+        $date = \Carbon\CarbonImmutable::parse($data['ends_at'])->toDateString();
+        $building = $unitOccupancy->unit->floor->block->building;
+        $periods = \App\Models\ChargePeriod::query()->where('building_id', $building->id)
+            ->whereDate('period_start', '<=', $date)->whereDate('period_end', '>=', $date)->where('status', '!=', 'cancelled')->get();
+        $rows = $periods->map(function ($period) use ($unitOccupancy) {
+            $issued = in_array($period->status->value, ['issued', 'closed'], true);
+            $amount = $issued
+                ? $period->unitInvoices()->where('unit_id', $unitOccupancy->unit_id)->whereIn('status', ['issued', 'partial', 'overdue'])->sum('outstanding_amount')
+                : $period->chargeCalculations()->where('unit_id', $unitOccupancy->unit_id)->sum('calculated_amount');
+            return ['title' => $period->title, 'amount' => (int) $amount, 'is_final' => $issued];
+        });
+        return response()->json(['data' => ['periods' => $rows, 'currency' => $building->currency,
+            'message' => 'بدهی به واحد تعلق دارد؛ ثبت پایان سکونت به معنی تسویه حساب نیست.']]);
+    }
+
     public function end(
         EndUnitOccupancyRequest $request,
         UnitOccupancy $unitOccupancy,

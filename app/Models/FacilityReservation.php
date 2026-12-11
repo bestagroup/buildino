@@ -24,6 +24,25 @@ class FacilityReservation extends Model
         return $date && $end && \Carbon\CarbonImmutable::parse(substr($date, 0, 10).' '.$end, $timezone)->lte(now());
     }
 
+    public function scopeWithLivePaymentHold($query)
+    {
+        return $query->where(function ($q): void {
+            $q->where('status', '!=', ReservationStatus::PaymentPending->value)
+                ->orWhere(function ($pending): void {
+                    $pending->whereNotNull('expires_at')->where('expires_at', '>', now());
+                })->orWhere(function ($legacy): void {
+                    $legacy->whereNull('expires_at')->where('created_at', '>', now()->subMinutes(max(1, min(1440, (int) config('facility_booking.payment_timeout_minutes', 15)))));
+                });
+        });
+    }
+
+    public function paymentDeadline(): ?\Carbon\CarbonImmutable
+    {
+        if ($this->status !== ReservationStatus::PaymentPending) return null;
+        return $this->expires_at ? \Carbon\CarbonImmutable::instance($this->expires_at)
+            : \Carbon\CarbonImmutable::instance($this->created_at)->addMinutes(max(1, min(1440, (int) config('facility_booking.payment_timeout_minutes', 15))));
+    }
+
     protected $table = 'facility_reservations';
 
     protected $fillable = [

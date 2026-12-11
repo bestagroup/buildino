@@ -3,34 +3,24 @@
 namespace App\Console\Commands;
 
 use App\Models\FacilityReservation;
+use App\Services\Facility\ExpireFacilityReservation;
 use Illuminate\Console\Command;
 
 class ExpireFacilityReservations extends Command
 {
     protected $signature = 'domain:expire-facility-reservations';
-    protected $description = 'Expire temporary facility reservations after their expiration time.';
+    protected $description = 'Expire reservations and preserve an actionable refund for paid, unapproved bookings.';
 
-    public function handle(): int
+    public function handle(ExpireFacilityReservation $expiration): int
     {
-        FacilityReservation::query()
-            ->whereIn('status', ['pending', 'payment_pending'])
-            ->whereNotNull('expires_at')
-            ->where('expires_at', '<=', now())
-            ->update(['status' => 'expired']);
-
-        FacilityReservation::query()->with('buildingFacility.building')
-            ->whereIn('status', ['pending', 'payment_pending', 'approved', 'confirmed'])
-            ->chunkById(200, function ($rows): void {
-                foreach ($rows as $row) {
-                    if ($row->hasElapsed()) {
-                        FacilityReservation::whereKey($row->id)->where('status', $row->status->value)
-                            ->whereDate('reservation_date', $row->reservation_date->toDateString())
-                            ->where('end_time', $row->end_time)
-                            ->update(['status' => in_array($row->status->value, ['approved', 'confirmed'], true) ? 'completed' : 'expired']);
-                    }
-                }
-            });
-
+        FacilityReservation::query()->where(function ($query): void {
+            $query->whereIn('status', ['pending', 'payment_pending', 'approved', 'confirmed'])
+                ->orWhere(function ($expired): void {
+                    $expired->where('status', 'expired')->whereHas('walletPayment')->whereDoesntHave('reservationCancellations');
+                });
+        })->chunkById(100, function ($rows) use ($expiration): void {
+            foreach ($rows as $row) $expiration->execute($row);
+        });
         return self::SUCCESS;
     }
 }

@@ -37,7 +37,7 @@ final class GuestVisitService
                 $data['guest']
             );
 
-            return GuestVisit::query()->create([
+            $visit = GuestVisit::query()->create([
                 'guest_id' => $guest->getKey(),
                 'unit_id' => $unit->getKey(),
                 'registered_by' => $actor->getKey(),
@@ -52,6 +52,8 @@ final class GuestVisitService
                 'description' => $data['description']
                     ?? null,
             ]);
+            DB::afterCommit(fn () => app(\App\Services\Notifications\GuestArrivalNotice::class)->send($visit));
+            return $visit;
         });
     }
 
@@ -243,6 +245,9 @@ final class GuestVisitService
                 ]);
             }
 
+            if ($visit->effectiveExpiresAt()?->lt($occurredAt)) {
+                $data['notes'] = 'خروج با تأخیر. '.($data['notes'] ?? '');
+            }
             $data['occurred_at'] = $occurredAt;
 
             $log = $this->createAccessLog(

@@ -36,3 +36,5 @@ Schedule::command('loyalty:expire-points')
     ->hourly()
     ->withoutOverlapping()
     ->onOneServer();
+
+Schedule::command('facilities:refund-pending')->everyFiveMinutes()->withoutOverlapping()->onOneServer();

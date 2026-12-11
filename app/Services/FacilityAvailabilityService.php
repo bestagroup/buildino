@@ -33,7 +33,7 @@ final class FacilityAvailabilityService
 
         $reservations = $facility->facilityReservations()
             ->whereDate('reservation_date', $day->toDateString())
-            ->whereIn('status', $this->blockingStatuses())
+            ->whereIn('status', $this->blockingStatuses())->withLivePaymentHold()
             ->get();
 
         $slots = [];

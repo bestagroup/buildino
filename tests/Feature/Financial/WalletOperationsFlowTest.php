@@ -31,6 +31,80 @@ class WalletOperationsFlowTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_expired_paid_manual_booking_creates_one_retryable_full_refund(): void
+    {
+        $graph = $this->createGraph('FAC');
+        $user = $this->createUser(
+            '09125550001',
+            'facility-wallet@example.test'
+        );
+
+        $facility = BuildingFacility::query()->create([
+            'building_id' => $graph['building']->id,
+            'title' => 'Pool',
+            'code' => 'POOL',
+            'type' => 'pool',
+            'default_price' => 500000,
+            'requires_payment' => true,
+            'requires_approval' => true,
+            'is_active' => true,
+        ]);
+
+        $reservation = FacilityReservation::query()->create([
+            'uuid' => (string) str()->uuid(),
+            'building_facility_id' => $facility->id,
+            'unit_id' => $graph['unit']->id,
+            'user_id' => $user->id,
+            'reservation_date' => now()->addDay()->toDateString(),
+            'start_time' => '10:00',
+            'end_time' => '11:00',
+            'price' => 500000,
+            'discount_amount' => 0,
+            'final_amount' => 500000,
+            'status' => ReservationStatus::PaymentPending,
+            'approval_type' => ReservationApprovalType::Manual,
+        ]);
+
+        $wallets = app(WalletService::class);
+        $userWallet = $wallets->walletFor($user);
+        $buildingWallet = $wallets->walletFor($graph['building']);
+
+        $wallets->credit(
+            $userWallet,
+            500000,
+            WalletTransferType::TopUp,
+            'test:facility-topup'
+        );
+
+        $service = app(FacilityWalletPaymentService::class);
+
+        $payment = $service->pay(
+            $reservation,
+            $user,
+            FacilityWalletPayerSource::UserWallet
+        );
+
+
+        $holding = $wallets->walletFor($graph['unit']);
+        $wallets->transfer($buildingWallet, $holding, 500000, WalletTransferType::InternalTransfer, 'test:drain-building');
+        $this->travel(3)->days();
+        $this->artisan('domain:expire-facility-reservations')->assertSuccessful();
+        $this->artisan('domain:expire-facility-reservations')->assertSuccessful();
+        $this->assertSame(ReservationStatus::Expired, $reservation->fresh()->status);
+        $this->assertDatabaseCount('reservation_cancellations', 1);
+        $cancellation = $reservation->reservationCancellations()->firstOrFail();
+        $this->assertSame(500000, $cancellation->refund_amount);
+        $this->assertSame('pending', $cancellation->refund_status->value);
+        $this->assertSame(0, (int) $userWallet->fresh()->balance);
+        $wallets->transfer($holding, $buildingWallet, 500000, WalletTransferType::InternalTransfer, 'test:refill-building');
+        $this->artisan('facilities:refund-pending')->assertSuccessful();
+        $this->artisan('facilities:refund-pending')->assertSuccessful();
+        $this->assertSame(500000, (int) $userWallet->fresh()->balance);
+        $this->assertSame(0, (int) $buildingWallet->fresh()->balance);
+        $this->assertSame('refunded', $cancellation->fresh()->refund_status->value);
+        $this->travelBack();
+    }
+
     public function test_paid_facility_reservation_moves_money_to_building_wallet_and_refunds_same_source(): void
     {
         $graph = $this->createGraph('FAC');
