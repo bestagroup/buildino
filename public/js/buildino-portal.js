@@ -640,11 +640,6 @@
                                         form,
                                         "expected_entry_at"
                                     ),
-                                expected_exit_at:
-                                    value(
-                                        form,
-                                        "expected_exit_at"
-                                    ),
                                 description:
                                     value(
                                         form,

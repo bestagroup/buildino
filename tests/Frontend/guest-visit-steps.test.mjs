@@ -50,9 +50,7 @@ test('guest panels replace each other while preserving registration steps and pe
         submit(); expect(!$('form').querySelector('[data-guest-step="0"]').hidden, 'Invalid form advanced');
         $('form').elements.first_name.value = 'علی'; $('form').elements.last_name.value = 'آزمایشی'; submit();
         expect(!$('form').querySelector('[data-guest-step="0"]').hidden, 'Time step missing'); only('editor');
-        $('form').elements.expected_entry_at.value = '2099-01-01T10:00'; submit();
-        expect(!$('form').querySelector('[data-guest-step="0"]').hidden, 'Missing deadline accepted');
-        $('form').elements.expected_exit_at.value = '2099-01-01T12:00'; submit();
+        $('form').elements.expected_entry_at.value = '2099-01-01'; submit();
         expect(!$('form').querySelector('[data-guest-step="1"]').hidden, 'Review missing');
         $('back').click(); expect(!$('form').querySelector('[data-guest-step="0"]').hidden, 'Back failed');
         $('cancel').click(); only('records');

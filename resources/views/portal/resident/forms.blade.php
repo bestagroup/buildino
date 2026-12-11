@@ -79,21 +79,15 @@
                 </label>
 
                 <label class="portal-field">
-                    <span>زمان ورود مورد انتظار</span>
+                    <span>تاریخ مراجعه</span>
                     <input
-                        type="datetime-local"
+                        type="date"
                         name="expected_entry_at"
-                    >
-                </label>
-
-                <label class="portal-field">
-                    <span>پایان اعتبار مراجعه</span>
-                    <input
-                        type="datetime-local"
-                        name="expected_exit_at"
                         required
                     >
                 </label>
+
+
 
                 <label class="portal-field portal-field--wide">
                     <span>توضیحات</span>

@@ -1309,13 +1309,9 @@ return [
                 ],
                 [
                     'name' => 'expected_entry_at',
-                    'label' => 'زمان ورود',
-                    'type' => 'datetime-local'
-                ],
-                [
-                    'name' => 'expected_exit_at',
-                    'label' => 'زمان خروج',
-                    'type' => 'datetime-local'
+                    'label' => 'تاریخ مراجعه',
+                    'type' => 'date',
+                    'required' => true
                 ],
                 [
                     'name' => 'description',

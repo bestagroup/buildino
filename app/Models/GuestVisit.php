@@ -15,27 +15,15 @@ class GuestVisit extends Model
     public function hasElapsed(): bool
     {
         if ($this->getRawOriginal('auto_expired_at') !== null) return true;
-        if ($this->getRawOriginal('status') === \App\Enums\GuestVisitStatus::Entered->value) {
-            return $this->presenceDeadline()?->lte(now()) ?? false;
-        }
         return $this->effectiveExpiresAt()?->lte(now()) ?? false;
     }
 
     public function effectiveExpiresAt(): ?\Carbon\CarbonImmutable
     {
-        $end = $this->getRawOriginal('expected_exit_at');
-        if ($end !== null) {
-            return \Carbon\CarbonImmutable::parse($end, config('app.timezone'));
-        }
-
-        $created = $this->getRawOriginal('created_at');
-        return $created === null ? null : \Carbon\CarbonImmutable::parse($created, config('app.timezone'))->addDays(3);
-    }
-
-    public function presenceDeadline(): ?\Carbon\CarbonImmutable
-    {
-        $entry = $this->guestAccessLogs()->where('action', 'entry')->max('occurred_at');
-        return $entry ? \Carbon\CarbonImmutable::parse($entry, config('app.timezone'))->addDays(10) : null;
+        $date = $this->getRawOriginal('expected_entry_at') ?? $this->getRawOriginal('created_at');
+        $timezone = $this->unit?->floor?->block?->building?->timezone ?: config('app.timezone');
+        return $date === null ? null : \Carbon\CarbonImmutable::parse($date, config('app.timezone'))
+            ->setTimezone($timezone)->startOfDay()->addDay();
     }
 
     protected $table = 'guest_visits';

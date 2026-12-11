@@ -12,7 +12,6 @@ class GuestVisitResource extends JsonResource
         return [
             'auto_expired_at' => $this->auto_expired_at?->toISOString(),
             'exit_overdue' => $this->status === \App\Enums\GuestVisitStatus::Entered && ($this->effectiveExpiresAt()?->lte(now()) ?? false),
-            'presence_deadline' => $this->status === \App\Enums\GuestVisitStatus::Entered ? $this->presenceDeadline()?->toISOString() : null,
             'effective_expires_at' => $this->effectiveExpiresAt()?->toISOString(),
             'is_read_only' => $this->hasElapsed(),
             'id' => $this->id,

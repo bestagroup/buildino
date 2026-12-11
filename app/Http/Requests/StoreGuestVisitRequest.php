@@ -50,11 +50,6 @@ class StoreGuestVisitRequest extends FormRequest
             ],
 
             'expected_entry_at' => [
-                'nullable',
-                'date',
-            ],
-
-            'expected_exit_at' => [
                 'required',
                 'date',
             ],
@@ -67,23 +62,4 @@ class StoreGuestVisitRequest extends FormRequest
         ];
     }
 
-    public function withValidator($validator): void
-    {
-        $validator->after(function ($validator): void {
-            $entry = $this->input('expected_entry_at');
-            $exit = $this->input('expected_exit_at');
-
-            if (
-                $entry
-                && $exit
-                && strtotime((string) $exit)
-                    < strtotime((string) $entry)
-            ) {
-                $validator->errors()->add(
-                    'expected_exit_at',
-                    'The expected exit time cannot be before the expected entry time.'
-                );
-            }
-        });
-    }
 }

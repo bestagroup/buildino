@@ -30,7 +30,7 @@ final class GuestVisitService
             $actor,
             $data
         ): GuestVisit {
-            $data = $this->validateSchedule($data);
+            $data = $this->validateSchedule($data, null, $unit);
 
             $guest = $this->guests->resolveForUnit(
                 $unit,
@@ -82,7 +82,7 @@ final class GuestVisitService
             }
 
             $visit->assertTimeIsOpen();
-            $data = $this->validateSchedule($data, $visit);
+            $data = $this->validateSchedule($data, $visit, $visit->unit);
             $visit->update($data);
 
             return $visit->refresh();
@@ -164,6 +164,10 @@ final class GuestVisitService
                  * Throwing inside the transaction would roll it back.
                  */
                 return $visit->refresh();
+            }
+
+            if ($visit->effectiveExpiresAt()?->subDay()->isFuture()) {
+                throw ValidationException::withMessages(['visit' => ['تاریخ مراجعه مهمان هنوز فرا نرسیده است.']]);
             }
 
             $log = $this->createAccessLog(
@@ -266,35 +270,17 @@ final class GuestVisitService
     }
 
     /** Validate against the locked row, not the potentially stale route model. */
-    private function validateSchedule(array $data, ?GuestVisit $visit = null): array
+    private function validateSchedule(array $data, ?GuestVisit $visit, Unit $unit): array
     {
-        $timing = array_replace([
-            'expected_entry_at' => $visit?->expected_entry_at,
-            'expected_exit_at' => $visit?->expected_exit_at,
-        ], array_intersect_key($data, array_flip(['expected_entry_at', 'expected_exit_at'])));
-
-        // Legacy visits without a deadline remain unchanged until explicitly scheduled.
-        $requiresDeadline = $visit === null || $visit->expected_exit_at !== null
-            || array_key_exists('expected_exit_at', $data);
-        Validator::make($timing, [
-            'expected_entry_at' => ['nullable', 'date'],
-            'expected_exit_at' => [$requiresDeadline ? 'required' : 'nullable', 'date'],
-        ])->validate();
-
-        $entry = $timing['expected_entry_at'] ? CarbonImmutable::parse($timing['expected_entry_at']) : null;
-        $exit = $timing['expected_exit_at'] ? CarbonImmutable::parse($timing['expected_exit_at']) : null;
-        if ($exit && ($exit->lessThanOrEqualTo(now()) || ($entry && $exit->lessThanOrEqualTo($entry)))) {
-            throw ValidationException::withMessages([
-                'expected_exit_at' => ['پایان اعتبار باید بعد از زمان ورود و زمان فعلی باشد.'],
-            ]);
+        $timezone = $unit->floor->block->building->timezone ?: config('app.timezone');
+        $value = $data['expected_entry_at'] ?? $visit?->expected_entry_at;
+        Validator::make(['expected_entry_at' => $value], ['expected_entry_at' => ['required', 'date']])->validate();
+        $date = CarbonImmutable::parse($value, $timezone)->setTimezone($timezone)->startOfDay();
+        if ($date->lt(CarbonImmutable::now($timezone)->startOfDay())) {
+            throw ValidationException::withMessages(['expected_entry_at' => ['تاریخ مراجعه نمی‌تواند در گذشته باشد.']]);
         }
-
-        foreach (['expected_entry_at' => $entry, 'expected_exit_at' => $exit] as $key => $date) {
-            if (array_key_exists($key, $data)) {
-                $data[$key] = $date?->setTimezone(config('app.timezone'))->toDateTimeString();
-            }
-        }
-
+        $data['expected_entry_at'] = $date->setTimezone(config('app.timezone'))->toDateTimeString();
+        $data['expected_exit_at'] = $date->addDay()->setTimezone(config('app.timezone'))->toDateTimeString();
         return $data;
     }
 
