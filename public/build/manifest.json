@@ -3,12 +3,12 @@
     "file": "assets/DynamicForm-sLGbM7mJ.css",
     "src": "_DynamicForm-sLGbM7mJ.css"
   },
-  "_DynamicForm.vue_vue_type_script_setup_true_lang-Cmxi1Xkb.js": {
-    "file": "assets/DynamicForm.vue_vue_type_script_setup_true_lang-Cmxi1Xkb.js",
+  "_DynamicForm.vue_vue_type_script_setup_true_lang-9-hoAIRV.js": {
+    "file": "assets/DynamicForm.vue_vue_type_script_setup_true_lang-9-hoAIRV.js",
     "name": "DynamicForm.vue_vue_type_script_setup_true_lang",
     "imports": [
       "_buildino-select2-C-wxzmWx.js",
-      "_management-inertia-B-IrDoHC.js",
+      "_management-inertia-BUAcG6j5.js",
       "_preload-helper-I4rgV-VL.js"
     ],
     "dynamicImports": [
@@ -18,22 +18,29 @@
       "assets/DynamicForm-sLGbM7mJ.css"
     ]
   },
-  "_UiConfirmDialog.vue_vue_type_script_setup_true_lang-CZJNgnTW.js": {
-    "file": "assets/UiConfirmDialog.vue_vue_type_script_setup_true_lang-CZJNgnTW.js",
-    "name": "UiConfirmDialog.vue_vue_type_script_setup_true_lang",
-    "imports": [
-      "_management-inertia-B-IrDoHC.js"
-    ]
-  },
-  "_UiRecordCard.vue_vue_type_script_setup_true_lang-nTN0DdhP.js": {
-    "file": "assets/UiRecordCard.vue_vue_type_script_setup_true_lang-nTN0DdhP.js",
-    "name": "UiRecordCard.vue_vue_type_script_setup_true_lang",
+  "_FinanceFrame.vue_vue_type_script_setup_true_lang-BQcwuXdC.js": {
+    "file": "assets/FinanceFrame.vue_vue_type_script_setup_true_lang-BQcwuXdC.js",
+    "name": "FinanceFrame.vue_vue_type_script_setup_true_lang",
     "imports": [
       "resources/js/management.ts",
-      "_management-inertia-B-IrDoHC.js"
+      "_management-inertia-BUAcG6j5.js"
     ],
     "css": [
       "assets/finance-workspace-OfMELMrM.css"
+    ]
+  },
+  "_UiConfirmDialog.vue_vue_type_script_setup_true_lang-BQewrgnQ.js": {
+    "file": "assets/UiConfirmDialog.vue_vue_type_script_setup_true_lang-BQewrgnQ.js",
+    "name": "UiConfirmDialog.vue_vue_type_script_setup_true_lang",
+    "imports": [
+      "_management-inertia-BUAcG6j5.js"
+    ]
+  },
+  "_UiRecordCard.vue_vue_type_script_setup_true_lang-BgVwiGQP.js": {
+    "file": "assets/UiRecordCard.vue_vue_type_script_setup_true_lang-BgVwiGQP.js",
+    "name": "UiRecordCard.vue_vue_type_script_setup_true_lang",
+    "imports": [
+      "_management-inertia-BUAcG6j5.js"
     ]
   },
   "_building-structure-Bn42cvp9.js": {
@@ -63,8 +70,8 @@
       "_buildino-select2-C-wxzmWx.js"
     ]
   },
-  "_management-inertia-B-IrDoHC.js": {
-    "file": "assets/management-inertia-B-IrDoHC.js",
+  "_management-inertia-BUAcG6j5.js": {
+    "file": "assets/management-inertia-BUAcG6j5.js",
     "name": "management-inertia",
     "css": [
       "assets/management-inertia-Bdf1wHYa.css"
@@ -81,6 +88,14 @@
   "_service-requests-BSJggRKa.js": {
     "file": "assets/service-requests-BSJggRKa.js",
     "name": "service-requests"
+  },
+  "_support-tickets-Cne1CYwc.js": {
+    "file": "assets/support-tickets-Cne1CYwc.js",
+    "name": "support-tickets",
+    "imports": [
+      "_FinanceFrame.vue_vue_type_script_setup_true_lang-BQcwuXdC.js",
+      "_management-inertia-BUAcG6j5.js"
+    ]
   },
   "_user-identity-dc-SFzJu.js": {
     "file": "assets/user-identity-dc-SFzJu.js",
@@ -121,7 +136,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-rsxcnfkV.js",
+    "file": "assets/app-QNde_Fxx.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -137,13 +152,13 @@
     ]
   },
   "resources/js/management.ts": {
-    "file": "assets/management-DgklGqhJ.js",
+    "file": "assets/management-DEwxkXeV.js",
     "name": "management",
     "src": "resources/js/management.ts",
     "isEntry": true,
     "imports": [
       "_preload-helper-I4rgV-VL.js",
-      "_management-inertia-B-IrDoHC.js"
+      "_management-inertia-BUAcG6j5.js"
     ],
     "dynamicImports": [
       "resources/js/pages/management/access/Users.vue",
@@ -152,19 +167,20 @@
       "resources/js/pages/management/finance/Records.vue",
       "resources/js/pages/management/operations/Resource.vue",
       "resources/js/pages/management/services/Requests.vue",
+      "resources/js/pages/management/support/Configuration.vue",
       "resources/js/pages/management/support/Tickets.vue"
     ]
   },
   "resources/js/pages/management/access/Users.vue": {
-    "file": "assets/Users-DRXscpAl.js",
+    "file": "assets/Users-ddaNfSY5.js",
     "name": "Users",
     "src": "resources/js/pages/management/access/Users.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_management-inertia-B-IrDoHC.js",
-      "_DynamicForm.vue_vue_type_script_setup_true_lang-Cmxi1Xkb.js",
+      "_management-inertia-BUAcG6j5.js",
+      "_DynamicForm.vue_vue_type_script_setup_true_lang-9-hoAIRV.js",
       "resources/js/management.ts",
-      "_UiConfirmDialog.vue_vue_type_script_setup_true_lang-CZJNgnTW.js",
+      "_UiConfirmDialog.vue_vue_type_script_setup_true_lang-BQewrgnQ.js",
       "_user-identity-dc-SFzJu.js",
       "_buildino-select2-C-wxzmWx.js",
       "_preload-helper-I4rgV-VL.js"
@@ -175,15 +191,16 @@
     ]
   },
   "resources/js/pages/management/content/Workspace.vue": {
-    "file": "assets/Workspace-C6dMU0oA.js",
+    "file": "assets/Workspace-F8gi-Osy.js",
     "name": "Workspace",
     "src": "resources/js/pages/management/content/Workspace.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_management-inertia-B-IrDoHC.js",
-      "_UiRecordCard.vue_vue_type_script_setup_true_lang-nTN0DdhP.js",
-      "_DynamicForm.vue_vue_type_script_setup_true_lang-Cmxi1Xkb.js",
-      "_UiConfirmDialog.vue_vue_type_script_setup_true_lang-CZJNgnTW.js",
+      "_management-inertia-BUAcG6j5.js",
+      "_FinanceFrame.vue_vue_type_script_setup_true_lang-BQcwuXdC.js",
+      "_DynamicForm.vue_vue_type_script_setup_true_lang-9-hoAIRV.js",
+      "_UiRecordCard.vue_vue_type_script_setup_true_lang-BgVwiGQP.js",
+      "_UiConfirmDialog.vue_vue_type_script_setup_true_lang-BQewrgnQ.js",
       "resources/js/management.ts",
       "_preload-helper-I4rgV-VL.js",
       "_buildino-select2-C-wxzmWx.js"
@@ -194,15 +211,16 @@
     ]
   },
   "resources/js/pages/management/finance/Invoices.vue": {
-    "file": "assets/Invoices-mKZVY1H6.js",
+    "file": "assets/Invoices-mvV6gzpV.js",
     "name": "Invoices",
     "src": "resources/js/pages/management/finance/Invoices.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_management-inertia-B-IrDoHC.js",
-      "_DynamicForm.vue_vue_type_script_setup_true_lang-Cmxi1Xkb.js",
-      "_UiRecordCard.vue_vue_type_script_setup_true_lang-nTN0DdhP.js",
-      "_UiConfirmDialog.vue_vue_type_script_setup_true_lang-CZJNgnTW.js",
+      "_management-inertia-BUAcG6j5.js",
+      "_DynamicForm.vue_vue_type_script_setup_true_lang-9-hoAIRV.js",
+      "_FinanceFrame.vue_vue_type_script_setup_true_lang-BQcwuXdC.js",
+      "_UiRecordCard.vue_vue_type_script_setup_true_lang-BgVwiGQP.js",
+      "_UiConfirmDialog.vue_vue_type_script_setup_true_lang-BQewrgnQ.js",
       "_invoice-workspace-mF90_mhE.js",
       "_buildino-select2-C-wxzmWx.js",
       "_preload-helper-I4rgV-VL.js",
@@ -213,16 +231,17 @@
     ]
   },
   "resources/js/pages/management/finance/Records.vue": {
-    "file": "assets/Records-N_Rm4qt8.js",
+    "file": "assets/Records-B2ZhD7UU.js",
     "name": "Records",
     "src": "resources/js/pages/management/finance/Records.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_management-inertia-B-IrDoHC.js",
-      "_DynamicForm.vue_vue_type_script_setup_true_lang-Cmxi1Xkb.js",
+      "_management-inertia-BUAcG6j5.js",
+      "_DynamicForm.vue_vue_type_script_setup_true_lang-9-hoAIRV.js",
       "_invoice-workspace-mF90_mhE.js",
-      "_UiRecordCard.vue_vue_type_script_setup_true_lang-nTN0DdhP.js",
-      "_UiConfirmDialog.vue_vue_type_script_setup_true_lang-CZJNgnTW.js",
+      "_FinanceFrame.vue_vue_type_script_setup_true_lang-BQcwuXdC.js",
+      "_UiConfirmDialog.vue_vue_type_script_setup_true_lang-BQewrgnQ.js",
+      "_UiRecordCard.vue_vue_type_script_setup_true_lang-BgVwiGQP.js",
       "_building-structure-Bn42cvp9.js",
       "_buildino-select2-C-wxzmWx.js",
       "_preload-helper-I4rgV-VL.js",
@@ -233,30 +252,30 @@
     ]
   },
   "resources/js/pages/management/operations/Resource.vue": {
-    "file": "assets/Resource-Bl6OEO8j.js",
+    "file": "assets/Resource-B_HGjpKa.js",
     "name": "Resource",
     "src": "resources/js/pages/management/operations/Resource.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_management-inertia-B-IrDoHC.js",
-      "_DynamicForm.vue_vue_type_script_setup_true_lang-Cmxi1Xkb.js",
+      "_management-inertia-BUAcG6j5.js",
+      "_DynamicForm.vue_vue_type_script_setup_true_lang-9-hoAIRV.js",
       "resources/js/management.ts",
-      "_UiConfirmDialog.vue_vue_type_script_setup_true_lang-CZJNgnTW.js",
+      "_UiConfirmDialog.vue_vue_type_script_setup_true_lang-BQewrgnQ.js",
       "_building-structure-Bn42cvp9.js",
       "_buildino-select2-C-wxzmWx.js",
       "_preload-helper-I4rgV-VL.js"
     ]
   },
   "resources/js/pages/management/services/Requests.vue": {
-    "file": "assets/Requests-lNMfK00z.js",
+    "file": "assets/Requests-Dem_Doc0.js",
     "name": "Requests",
     "src": "resources/js/pages/management/services/Requests.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_management-inertia-B-IrDoHC.js",
-      "_DynamicForm.vue_vue_type_script_setup_true_lang-Cmxi1Xkb.js",
+      "_management-inertia-BUAcG6j5.js",
+      "_DynamicForm.vue_vue_type_script_setup_true_lang-9-hoAIRV.js",
       "resources/js/management.ts",
-      "_UiConfirmDialog.vue_vue_type_script_setup_true_lang-CZJNgnTW.js",
+      "_UiConfirmDialog.vue_vue_type_script_setup_true_lang-BQewrgnQ.js",
       "_invoice-workspace-mF90_mhE.js",
       "_service-requests-BSJggRKa.js",
       "_buildino-select2-C-wxzmWx.js",
@@ -267,20 +286,42 @@
       "assets/finance-workspace-OfMELMrM.css"
     ]
   },
+  "resources/js/pages/management/support/Configuration.vue": {
+    "file": "assets/Configuration-wnC3bQH7.js",
+    "name": "Configuration",
+    "src": "resources/js/pages/management/support/Configuration.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_management-inertia-BUAcG6j5.js",
+      "_support-tickets-Cne1CYwc.js",
+      "_DynamicForm.vue_vue_type_script_setup_true_lang-9-hoAIRV.js",
+      "_UiConfirmDialog.vue_vue_type_script_setup_true_lang-BQewrgnQ.js",
+      "_UiRecordCard.vue_vue_type_script_setup_true_lang-BgVwiGQP.js",
+      "_FinanceFrame.vue_vue_type_script_setup_true_lang-BQcwuXdC.js",
+      "resources/js/management.ts",
+      "_preload-helper-I4rgV-VL.js",
+      "_buildino-select2-C-wxzmWx.js"
+    ],
+    "css": [
+      "assets/finance-workspace-OfMELMrM.css"
+    ]
+  },
   "resources/js/pages/management/support/Tickets.vue": {
-    "file": "assets/Tickets-BWjdLyZ5.js",
+    "file": "assets/Tickets-kVVKkuR8.js",
     "name": "Tickets",
     "src": "resources/js/pages/management/support/Tickets.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_management-inertia-B-IrDoHC.js",
-      "_DynamicForm.vue_vue_type_script_setup_true_lang-Cmxi1Xkb.js",
-      "resources/js/management.ts",
-      "_UiConfirmDialog.vue_vue_type_script_setup_true_lang-CZJNgnTW.js",
+      "_management-inertia-BUAcG6j5.js",
+      "_DynamicForm.vue_vue_type_script_setup_true_lang-9-hoAIRV.js",
+      "_support-tickets-Cne1CYwc.js",
+      "_UiConfirmDialog.vue_vue_type_script_setup_true_lang-BQewrgnQ.js",
       "_invoice-workspace-mF90_mhE.js",
       "_service-requests-BSJggRKa.js",
       "_buildino-select2-C-wxzmWx.js",
-      "_preload-helper-I4rgV-VL.js"
+      "_preload-helper-I4rgV-VL.js",
+      "_FinanceFrame.vue_vue_type_script_setup_true_lang-BQcwuXdC.js",
+      "resources/js/management.ts"
     ],
     "css": [
       "assets/Tickets-CBSs6Jyt.css",
@@ -288,13 +329,13 @@
     ]
   },
   "resources/js/user-create-dialog.ts": {
-    "file": "assets/user-create-dialog-C-rDgT35.js",
+    "file": "assets/user-create-dialog-DE9OGm0v.js",
     "name": "user-create-dialog",
     "src": "resources/js/user-create-dialog.ts",
     "isDynamicEntry": true,
     "imports": [
-      "_management-inertia-B-IrDoHC.js",
-      "_DynamicForm.vue_vue_type_script_setup_true_lang-Cmxi1Xkb.js",
+      "_management-inertia-BUAcG6j5.js",
+      "_DynamicForm.vue_vue_type_script_setup_true_lang-9-hoAIRV.js",
       "_user-identity-dc-SFzJu.js",
       "_buildino-select2-C-wxzmWx.js",
       "_preload-helper-I4rgV-VL.js"

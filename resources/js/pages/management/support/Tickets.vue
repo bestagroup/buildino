@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { vSelect2 } from '../../../directives/select2';
-import { Head } from '@inertiajs/vue3';
+import SupportFrame from '../../../components/management/SupportFrame.vue';
+import type { SupportLink } from '../../../lib/support-tickets';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import DynamicForm from '../../../components/management/DynamicForm.vue';
 import UiConfirmDialog from '../../../components/management/UiConfirmDialog.vue';
@@ -10,10 +11,9 @@ import { money } from '../../../lib/invoice-workspace';
 import { personName } from '../../../lib/service-requests';
 import { normalizeTicket, ticketAbilities, ticketActions, ticketClosed, ticketDateTime, ticketPriorities, ticketStatuses, type SupportTicketRow, type SupportWorkspace, type TicketMessage } from '../../../lib/support-tickets';
 import type { CrudField, CrudRecord } from '../../../types/management';
-import '../../../../css/finance-workspace.css';
 import '../../../../css/support-tickets.css';
 
-const props = defineProps<{ workspace: SupportWorkspace; csrfToken: string }>();
+const props = defineProps<{ workspace: SupportWorkspace; navigation: SupportLink[]; csrfToken: string }>();
 const root = ref<HTMLElement | null>(null), view = ref<'list' | 'detail' | 'editor'>('list');
 const rows = ref<SupportTicketRow[]>([]), selected = ref<SupportTicketRow | null>(null), detailId = ref<number | null>(null);
 const loading = ref(false), busy = ref(false), uncertain = ref(false), error = ref(''), success = ref('');
@@ -165,12 +165,11 @@ onBeforeUnmount(() => { disposed = true; listTicket++; detailTicket++; historyTi
 </script>
 
 <template>
-    <Head title="تیکت‌های پشتیبانی" />
-    <div ref="root" class="ownership-page finance-page ticket-page" data-ticket-page>
-        <nav class="finance-breadcrumb" aria-label="مسیر صفحه"><a href="/management">داشبورد</a><span>/</span><strong>تیکت‌های پشتیبانی</strong></nav>
-        <header class="ownership-hero"><div class="ownership-hero__icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 13v-2a8 8 0 0 1 16 0v2M4 12H3v6h4v-6H4Zm16 0h1v6h-4v-6h3Zm0 6a4 4 0 0 1-4 4h-4"/></svg></div><div><h2>تیکت‌های پشتیبانی</h2><p>ثبت درخواست، گفت‌وگو و پیگیری تا حل مشکل</p></div></header>
+    <SupportFrame title="تیکت‌های پشتیبانی" resource-key="support-tickets" :navigation="navigation"
+        description="ثبت درخواست، گفت‌وگو و پیگیری تا حل مشکل">
+    <div ref="root" class="ticket-page" data-ticket-page>
         <div v-if="error" role="alert" tabindex="-1" class="ownership-alert ownership-alert--error" data-ticket-error>{{ error }}</div><div v-if="success" role="status" class="ownership-alert ownership-alert--success">{{ success }}</div>
-        <section v-if="view === 'list'" class="ownership-card" :aria-busy="loading"><div class="ownership-card__heading ownership-card__heading--split finance-heading"><div><h3 id="ticket-list-title" tabindex="-1">تیکت‌ها</h3><p>{{ money(total) }} تیکت با فیلتر انتخاب‌شده</p></div><div class="finance-actions"><a v-if="workspace.canManageCategories" class="ownership-button" href="/management/operations/support-categories">دسته‌بندی‌ها</a><button type="button" class="ownership-button" :disabled="loading" @click="load(page)">به‌روزرسانی</button><button v-if="workspace.canCreate" type="button" class="ownership-button ownership-button--primary" data-ticket-create @click="openEditor()">+ تیکت جدید</button></div></div>
+        <section v-if="view === 'list'" class="ownership-card" :aria-busy="loading"><div class="ownership-card__heading ownership-card__heading--split finance-heading"><div><h3 id="ticket-list-title" tabindex="-1">تیکت‌ها</h3><p>{{ money(total) }} تیکت با فیلتر انتخاب‌شده</p></div><div class="finance-actions"><button type="button" class="ownership-button" :disabled="loading" @click="load(page)">به‌روزرسانی</button><button v-if="workspace.canCreate" type="button" class="ownership-button ownership-button--primary" data-ticket-create @click="openEditor()">+ تیکت جدید</button></div></div>
             <div class="finance-filters finance-filters--three"><label class="ownership-field"><span>جست‌وجو در همین صفحه</span><input v-model="search" type="search" placeholder="موضوع، شماره، دسته یا کارشناس"></label><label class="ownership-field"><span>وضعیت</span><select v-select2 v-model="status" data-ticket-status  @change="load()"><option value="">همه وضعیت‌ها</option><option v-for="(label, value) in ticketStatuses" :key="value" :value="value">{{ label }}</option></select></label><label class="ownership-field"><span>اولویت</span><select v-select2 v-model="priority" data-ticket-priority  @change="load()"><option value="">همه اولویت‌ها</option><option v-for="(label, value) in ticketPriorities" :key="value" :value="value">{{ label }}</option></select></label></div>
             <p v-if="loading" role="status" class="finance-empty">در حال دریافت تیکت‌ها…</p><p v-else-if="!shown.length" class="finance-empty">{{ search ? 'در این صفحه موردی پیدا نشد.' : 'تیکتی با این فیلترها وجود ندارد.' }}</p><div v-else class="ticket-list"><article v-for="row in shown" :key="row.id" class="ticket-record"><div><div class="ticket-record__heading"><h4>{{ row.subject }}</h4><span class="ticket-state" :data-state="row.status">{{ ticketStatuses[row.status] }}</span><span v-if="row.priority !== 'medium'" class="ticket-priority" :data-priority="row.priority">{{ ticketPriorities[row.priority] }}</span></div><p><bdi>{{ row.ticket_number }}</bdi> · {{ buildingName(row.building_id) }} · {{ row.support_category?.title || 'بدون دسته‌بندی' }}</p><p>کارشناس: {{ personName(row.assignee) }} · {{ ticketDateTime(row.created_at) }}</p></div><button type="button" class="ownership-button" data-ticket-open :aria-label="'پیگیری تیکت ' + row.subject" @click="openDetail(row.id)">مشاهده و پیگیری</button></article></div>
             <nav v-if="lastPage > 1" class="ownership-actions finance-pagination" aria-label="صفحه‌بندی تیکت‌ها"><button type="button" class="ownership-button" :disabled="loading || page <= 1" @click="load(page - 1)">صفحه قبل</button><span>صفحه {{ money(page) }} از {{ money(lastPage) }}</span><button type="button" class="ownership-button" :disabled="loading || page >= lastPage" @click="load(page + 1)">صفحه بعد</button></nav>
@@ -197,4 +196,5 @@ onBeforeUnmount(() => { disposed = true; listTicket++; detailTicket++; historyTi
         </section>
         <UiConfirmDialog :open="Boolean(confirmation)" :title="labels[confirmation] || 'تأیید عملیات'" :message="confirmationText" :busy="busy" confirm-label="تأیید و اجرا" @cancel="!busy && (confirmation = '')" @confirm="perform" />
     </div>
+    </SupportFrame>
 </template>

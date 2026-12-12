@@ -95,7 +95,7 @@ final class ManagerAccessRegressionWebTest extends TestCase
         $graph = $this->createBuildingGraph();
         $this->actingAs($this->assigned('building_manager', $graph['building']))
             ->get('/management/operations/support-tickets')->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where('workspace.canManageCategories', false));
+            ->assertInertia(fn (Assert $page) => $page->where('workspace.canManageCategories', false)->has('navigation', 1)->where('navigation.0.key', 'support-tickets'));
         foreach (['support-categories' => 'categories', 'support-sla' => 'sla-policies'] as $page => $api) {
             $this->get('/management/operations/'.$page)->assertForbidden();
             $this->getJson('/api/v1/support-config/'.$api)->assertForbidden();
@@ -103,9 +103,30 @@ final class ManagerAccessRegressionWebTest extends TestCase
         $admin = $this->assigned('superadmin');
         $this->actingAs($admin);
         foreach (['support-categories' => 'categories', 'support-sla' => 'sla-policies'] as $page => $api) {
-            $this->get('/management/operations/'.$page)->assertOk()->assertViewHas('resource', fn ($resource) => isset($resource['create'], $resource['update']));
+            $response = $this->get('/management/operations/'.$page)->assertOk();
+            $response->assertInertia(fn (Assert $screen) => $screen
+                ->component('management/support/Configuration')->where('resourceKey', $page)
+                ->has('resource.create')->has('resource.update')->has('navigation', 3)
+                ->where('navigation.0.key', 'support-tickets')->where('navigation.1.key', 'support-categories')
+                ->where('navigation.2.key', 'support-sla'));
             $this->getJson('/api/v1/support-config/'.$api)->assertOk();
         }
+    }
+
+    public function test_support_forms_create_and_update_global_categories_and_service_levels(): void
+    {
+        $this->actingAs($this->assigned('superadmin'));
+        $category = $this->postJson('/api/v1/support-config/categories', ['title' => 'تأسیسات', 'is_active' => true])
+            ->assertCreated()->json('data.id');
+        $this->patchJson('/api/v1/support-config/categories/'.$category, ['title' => 'نگهداری'])
+            ->assertOk()->assertJsonPath('data.title', 'نگهداری');
+        $payload = ['priority' => 'medium', 'first_response_minutes' => 15, 'resolution_minutes' => 60, 'is_active' => true];
+        $id = $this->postJson('/api/v1/support-config/sla-policies', ['support_category_id' => $category] + $payload)
+            ->assertCreated()->json('data.id');
+        $this->patchJson('/api/v1/support-config/sla-policies/'.$id, ['first_response_minutes' => 0])
+            ->assertUnprocessable()->assertJsonValidationErrors('first_response_minutes');
+        $this->patchJson('/api/v1/support-config/sla-policies/'.$id, ['support_category_id' => null, 'is_active' => false])
+            ->assertOk()->assertJsonPath('data.support_category_id', null)->assertJsonPath('data.is_active', false);
     }
 
     public function test_global_support_viewer_does_not_get_write_controls_from_a_scoped_manage_permission(): void
@@ -119,7 +140,9 @@ final class ManagerAccessRegressionWebTest extends TestCase
         UserRoleAssignment::query()->create(['user_id' => $viewer->id, 'role_id' => $writeRole->id, 'scope_type' => $graph['building']->getMorphClass(), 'scope_id' => $graph['building']->id, 'is_active' => true]);
         $this->actingAs($viewer);
         foreach (['support-categories' => 'categories', 'support-sla' => 'sla-policies'] as $page => $api) {
-            $this->get('/management/operations/'.$page)->assertOk()->assertViewHas('resource', fn ($resource) => ! isset($resource['create']) && ! isset($resource['update']));
+            $this->get('/management/operations/'.$page)->assertOk()->assertInertia(fn (Assert $screen) => $screen
+                ->component('management/support/Configuration')->missing('resource.create')->missing('resource.update')
+                ->has('navigation', 2)->where('navigation.0.key', 'support-categories'));
             $this->getJson('/api/v1/support-config/'.$api)->assertOk();
             $this->postJson('/api/v1/support-config/'.$api, ['title' => 'غیرمجاز', 'priority' => 'medium', 'first_response_minutes' => 30, 'resolution_minutes' => 60])->assertForbidden();
         }

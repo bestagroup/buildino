@@ -195,8 +195,29 @@ class ManagementOperationsController extends Controller
             return app(ServiceRequestPageController::class)(request(), $permissions);
         }
 
-        if ($resource === 'support-tickets') {
-            return app(SupportTicketPageController::class)(request(), $permissions);
+        if (($configuration['group'] ?? null) === 'support') {
+            $visible = $ui->visibleResourceKeys(request()->user());
+            $navigation = collect(config('management_crud.resources'))
+                ->filter(fn ($item, $key) => $item['group'] === 'support' && in_array($key, $visible, true))
+                ->map(fn ($item, $key) => [
+                    'key' => $key, 'title' => $item['title'],
+                    'url' => route('management.operations.show', $key),
+                ])->values();
+
+            if ($resource === 'support-tickets') {
+                return app(SupportTicketPageController::class)(request(), $permissions)
+                    ->with('navigation', $navigation);
+            }
+
+            return Inertia::render('management/support/Configuration', [
+                'resourceKey' => $resource,
+                'resource' => $configuration,
+                'navigation' => $navigation,
+                'categories' => $resource === 'support-sla'
+                    ? \App\Models\SupportCategory::query()->orderBy('title')->get(['id', 'title', 'is_active'])
+                    : [],
+                'csrfToken' => csrf_token(),
+            ]);
         }
 
         if (($configuration['group'] ?? null) === 'finance' && $resource !== 'charge-formulas') {

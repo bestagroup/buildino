@@ -1,4 +1,5 @@
 import type { Person } from './service-requests';
+export interface SupportLink { key: string; title: string; url: string }
 export interface TicketMessage { id: number; user_id: number; message: string; is_internal: boolean; created_at?: string; user?: Person }
 export interface SupportTicketRow {
     id: number; ticket_number: string; building_id: number | null; unit_id: number | null; user_id: number; support_category_id: number | null;
