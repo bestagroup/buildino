@@ -21,15 +21,16 @@ test('formula page reuses CRUD with inline stages, scoped actions, keyboard focu
         let editor = view.slice(view.indexOf('    <aside'), view.indexOf('@endsection'))
             .replace(/@if \((?:\$resourceKey === 'charge-formulas'|in_array\(\$resourceKey, \['charge-formulas', 'invitations'\], true\))\)([^]*?)@else[^]*?@endif/g, '$1')
             .replace(/@if[^]*?@endif/g, '');
-        const clean = html => html.replace(/@include\([^]*?\)/g, '◇').replace(/\{\{([^]*?)\}\}/g, (_, expression) => expression.includes('charge-formula-dialog') ? ' charge-formula-dialog' : expression.includes('بازگشت') ? 'بازگشت به فرمول‌ها' : expression.includes('انصراف') ? 'انصراف و بازگشت' : '#');
+        const clean = html => html.replace(/@include\([^]*?\)/g, '◇').replace(/\{\{([^]*?)\}\}/g, (_, expression) => expression.includes('charge-formula-dialog') ? ' charge-formula-dialog' : expression.includes('invitation-editor') || expression.includes('user-registration-dialog') ? '' : expression.includes('بازگشت') ? 'بازگشت به فرمول‌ها' : expression.includes('انصراف') ? 'انصراف و بازگشت' : '#');
         markup = clean(markup); editor = clean(editor);
         assert.doesNotMatch(markup + editor, /@foreach|@if|@else|\{\{/);
         const source = path => read(path).replaceAll('window.location.origin', "'http://localhost'").replaceAll('location.origin', "'http://localhost'");
         const asset = path => pathToFileURL(join(project, 'public', path)).href;
         const fixture = join(directory, 'fixture.html'), screenshot = process.env.FORMULA_PAGE_SCREENSHOT || process.env.FORMULA_LIST_SCREENSHOT;
         writeFileSync(fixture, `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-        ${['css/buildino-fonts.css', 'css/buildino-management.css', 'css/buildino-crud.css', 'css/buildino-unit-ownerships.css', 'css/buildino-charge-formulas.css'].map(path => '<link rel="stylesheet" href="' + asset(path) + '">').join('')}
+        ${['css/buildino-fonts.css', 'css/buildino-management.css', 'css/buildino-crud.css', 'css/buildino-unit-ownerships.css'].map(path => '<link rel="stylesheet" href="' + asset(path) + '">').join('')}
         <link rel="stylesheet" href="${pathToFileURL(join(project, 'resources/css/operation-records.css')).href}">
+        <style>${read('public/css/buildino-charge-formulas.css')}</style>
         <style>body{margin:16px}*{box-sizing:border-box}</style>
         <div class="crud-page ownership-page charge-formula-page" id="buildinoCrudApp">${markup}<div id="crudDrawerBackdrop" class="crud-drawer-backdrop"></div>${editor}</div>
         <button id="after-page">خارج از فرم</button><pre id="result" hidden></pre><script>
@@ -90,7 +91,43 @@ test('formula page reuses CRUD with inline stages, scoped actions, keyboard focu
             save.click(); expect(step()==='0', 'Missing category must block advance');
             const category = component().querySelector('[data-formula-category]');
             expect(category.getAttribute('aria-invalid')==='true' && category.getAttribute('aria-describedby'), 'Validation must expose field and error association');
-            const parent = component().querySelector('[data-formula-parent]'); parent.value='2'; parent.dispatchEvent(new Event('change',{bubbles:true}));
+            const parent = component().querySelector('[data-formula-parent]');
+            expect(category.disabled && !parent.disabled, 'Choose a parent before its subcategory');
+            expect(getComputedStyle(drawer).position === 'relative' && getComputedStyle(drawer).willChange === 'auto', 'Dropdown offset parent must match the inline editor');
+            const checkMenu = select => {
+                const widget = window.jQuery(select);
+                widget.select2('open');
+                const menu = drawer.querySelector(':scope > .select2-container--open .select2-dropdown');
+                expect(menu && menu.querySelector('.select2-results__option'), 'Expected Select2 options in the inline editor');
+                const anchor = select.nextElementSibling.getBoundingClientRect(), rect = menu.getBoundingClientRect();
+                if (anchor.width) {
+                    expect(rect.left >= 0 && rect.right <= innerWidth + 1, 'Dropdown outside viewport');
+                    expect(Math.abs(anchor.left - rect.left) < 3 && Math.abs(anchor.width - rect.width) < 3, 'Dropdown not aligned with field');
+                }
+                widget.select2('close');
+                // JSDOM has no layout engine. Exercise Select2's offset math with explicit field coordinates.
+                if (!anchor.width && navigator.userAgent.includes('jsdom')) {
+                    const field = select.nextElementSibling;
+                    for (const width of [320, 390, 768, 1366]) {
+                        const left = width > 800 ? 110 : 16;
+                        const padding = width <= 600 ? 18 : 25;
+                        const fieldWidth = width - 2 * (left + padding);
+                        for (const [node, x, y] of [[drawer, left, 120], [field, left + padding, 240]]) {
+                            node.getClientRects = () => [{left:x, top:y}];
+                            node.getBoundingClientRect = () => ({left:x, top:y, width:fieldWidth, height:46});
+                        }
+                        widget.select2('open');
+                        const popup = drawer.querySelector(':scope > .select2-container--open .select2-dropdown');
+                        expect(parseFloat(popup.parentElement.style.left) === padding, 'Incorrect RTL offset at '+width);
+                        widget.select2('close');
+                    }
+                    for (const node of [drawer, field]) { delete node.getClientRects; delete node.getBoundingClientRect; }
+                }
+            };
+            checkMenu(parent);
+            window.jQuery(parent).val('2').trigger('change');
+            expect(!category.disabled, 'Subcategory must be enabled after choosing its parent');
+            checkMenu(category);
             category.value='7'; category.dispatchEvent(new Event('change',{bubbles:true})); save.click(); expect(step()==='1','Continue should replace category with method');
             expect(component().querySelector('[role="radiogroup"]'), 'Methods must be an accessible radio group');
             const method=component().querySelector('[data-formula-method][value="fixed"]'); method.checked=true; method.dispatchEvent(new Event('change',{bubbles:true}));

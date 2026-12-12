@@ -11,7 +11,6 @@
             component.classList.add('charge-wizard');
             const $ = selector => component.querySelector(selector);
             const category = $('[data-formula-category]'), fixed = $('[data-formula-fixed-wrap]');
-            category.dataset.select2 = 'off';
             const originalFloor = $('[data-formula-floor-wrap]'), floor = make('div', originalFloor.className);
             floor.dataset.formulaFloorWrap = '';
             floor.replaceChildren(...originalFloor.childNodes); originalFloor.replaceWith(floor);
@@ -35,7 +34,7 @@
             const changeBuilding = make('button', 'crud-button crud-button--soft', 'تغییر ساختمان'); changeBuilding.type = 'button';
             const categoryActions = make('div', 'charge-wizard__empty-actions'); categoryActions.append(retry, changeBuilding);
             const parentField = make('label', 'crud-field'), parentSelect = make('select');
-            parentSelect.dataset.formulaParent = ''; parentSelect.dataset.select2 = 'off';
+            parentSelect.dataset.formulaParent = ''; parentSelect.required = true;
             parentSelect.setAttribute('aria-label', 'دسته اصلی');
             parentField.append(make('span', '', 'دسته اصلی'), parentSelect);
             category.setAttribute('aria-label', 'زیر دسته');
@@ -77,7 +76,7 @@
             const categoryAvailable = () => allCategories.length > 0;
             const categoryStatus = () => {
                 const available = categoryAvailable(), failed = [...category.options].some(option => option.textContent.includes('خطا در دریافت'));
-                categoryField.hidden = !available;
+                parentField.hidden = categoryField.hidden = !available;
                 if (titleInput) titleInput.closest('label').hidden = !available;
                 categoryState.hidden = available; categoryActions.hidden = available;
                 categoryState.replaceChildren(make('strong', '', failed ? 'دسته‌های هزینه دریافت نشدند' : 'دسته هزینهٔ فعالی در دسترس نیست'), make('p', '', failed ? 'اتصال را بررسی کنید و دوباره تلاش کنید؛ اطلاعات فرم حفظ می‌شود.' : 'برای تعریف فرمول، یک زیر دسته هزینه و دسته اصلی آن در همین ساختمان باید فعال باشند. از بخش مالی و کیف پول، صفحه دسته‌های هزینه، دسته موردنظر را ایجاد کنید و سپس «دریافت دوباره دسته‌ها» را بزنید.'));
@@ -154,6 +153,9 @@
                 for (const id of ['crudDrawerClose', 'crudCancelButton']) { const button = document.getElementById(id); if (button) button.disabled = busy; }
                 saveButton.textContent = busy ? 'در حال اعتبارسنجی و ذخیره…' : step < 2 ? ['ادامه: روش و تنظیمات', 'مرور تنظیمات'][step] : isActive() ? 'ذخیره و فعال‌سازی فرمول' : 'ذخیره فرمول غیرفعال';
                 component.setAttribute('aria-busy', String(busy || loadingCategories));
+                parentSelect.disabled = busy || loadingCategories || step !== 0 || !categoryAvailable();
+                category.disabled = parentSelect.disabled || !parentSelect.value;
+                window.BuildinoSelect2?.refresh(parentSelect);
                 window.BuildinoSelect2?.refresh(category);
             }
             function show(next, focus = true) {

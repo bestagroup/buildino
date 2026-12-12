@@ -86,8 +86,40 @@
 
 /* Inline presentation reuses the existing form builder without modal behavior. */
 .charge-formula-page .charge-formula-dialog[data-inline-editor] {
-    position: static; inset: auto; z-index: auto; width: 100%; height: auto; max-height: none; margin: 0 0 18px; padding: 25px;
+    /* Select2 measures offsets from this inline drawer. Keep it as the containing block. */
+    position: relative; will-change: auto; box-sizing: border-box; min-width: 0;
+    inset: auto; z-index: auto; width: 100%; height: auto; max-height: none; margin: 0 0 18px; padding: 25px;
     overflow: visible; border: 1px solid var(--border); border-radius: 19px; background: var(--surface); box-shadow: var(--shadow-xs); transform: none; opacity: 1; visibility: visible; transition: none;
+}
+.charge-formula-page :is(.charge-wizard, .charge-wizard__panel, .charge-wizard .crud-field, [data-charge-location] .ownership-field) {
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
+}
+.charge-formula-page :is(.charge-wizard__context, .crud-formula-method > span, .charge-wizard__steps button) {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+}
+.charge-formula-page .select2.select2-container {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+}
+.charge-formula-page .select2-selection__rendered {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.charge-formula-dialog[data-inline-editor] > .select2-container--open .select2-dropdown {
+    max-inline-size: calc(100vw - 32px);
+    box-sizing: border-box;
+}
+.charge-formula-dialog[data-inline-editor] .select2-results__option {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.charge-formula-dialog[data-inline-editor] .select2-results > .select2-results__options {
+    max-height: min(200px, 32dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 .charge-formula-page .charge-formula-dialog .crud-drawer__header { position: static; margin: 0; padding: 0 0 20px; align-items: flex-start; gap: 16px; }
 .charge-formula-page .charge-formula-dialog .crud-close-button { width: auto; height: auto; min-height: 40px; flex-shrink: 0; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 10px; font-size: 12px; }
