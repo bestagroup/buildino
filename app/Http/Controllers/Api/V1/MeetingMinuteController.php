@@ -25,11 +25,13 @@ class MeetingMinuteController extends Controller
         /** @var User $user */
         $user = $request->user();
 
+        $filters = $request->validate(['building_id' => ['nullable', 'integer', 'min:1']]);
         $items = $scope->apply(
             MeetingMinute::query()->with('fileRelations.file'),
             $user,
             'meeting-minutes.view'
         )
+            ->when($filters['building_id'] ?? null, fn ($query, $id) => $query->where('building_id', $id))
             ->latest('id')
             ->paginate(min(max((int) $request->integer('per_page', 20), 1), 100));
 

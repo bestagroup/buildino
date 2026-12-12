@@ -79,6 +79,12 @@ final class FinanceWorkspaceWebTest extends TestCase
         $this->actingAs($user);
         foreach ($resources as $key => $resource) {
             $response = $this->get($key === 'invoices' ? '/management/operations/expenses?history=1' : '/management/operations/'.$key)->assertOk();
+            if (in_array($key, ['charge-sms', 'wallet-cash', 'bill-inquiry'], true)) {
+                $response->assertViewIs('management.'.$key)
+                    ->assertViewHas('buildings', fn ($buildings) => $buildings->pluck('id')->all() === [$inside['building']->id])
+                    ->assertSee($key === 'bill-inquiry' ? 'data-bill-inquiry' : 'data-finance-navigation', false);
+                continue;
+            }
             if (in_array($key, ['charge-formulas', 'charge-periods'], true)) {
                 $response->assertSee('data-finance-navigation', false)->assertDontSee('crud-sibling-nav', false);
                 continue;

@@ -18,12 +18,17 @@ final class DocumentRecordScopeService
     public function apply(
         Builder $query,
         User $user,
-        string $permission
+        string $permission,
+        ?int $buildingId = null
     ): Builder {
         $buildingIds = $this->permissions->buildingIds(
             $user,
             $permission
         );
+
+        if ($buildingId !== null) {
+            $buildingIds = $buildingIds === null ? [$buildingId] : array_intersect($buildingIds, [$buildingId]);
+        }
 
         if ($buildingIds === []) {
             return $query->whereRaw('1 = 0');

@@ -25,6 +25,7 @@ class DocumentRecordController extends Controller
         /** @var User $user */
         $user = $request->user();
 
+        $filters = $request->validate(['building_id' => ['nullable', 'integer', 'min:1']]);
         $items = $scope->apply(
             DocumentRecord::query()
                 ->with([
@@ -32,7 +33,8 @@ class DocumentRecordController extends Controller
                     'fileRelations.file',
                 ]),
             $user,
-            'documents.view'
+            'documents.view',
+            isset($filters['building_id']) ? (int) $filters['building_id'] : null
         )
             ->latest('id')
             ->paginate(min(max((int) $request->integer('per_page', 20), 1), 100));

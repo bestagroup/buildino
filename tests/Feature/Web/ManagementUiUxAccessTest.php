@@ -233,6 +233,31 @@ class ManagementUiUxAccessTest extends TestCase
         $this->get('/management/operations/users')->assertOk();
     }
 
+    public function test_content_workspace_shares_navigation_and_limits_buildings_and_actions(): void
+    {
+        $graph = $this->createBuildingGraph();
+        $outside = $this->createBuildingGraph();
+        $manager = $this->createUser();
+        $keys = ['announcements', 'documents', 'meeting-minutes', 'notification-preferences'];
+        $this->grant($manager->id, ['reports.dashboard.view', 'announcements.view', 'announcements.create',
+            'documents.view', 'documents.create', 'meeting-minutes.view', 'meeting-minutes.create'], $graph['building']);
+        $this->actingAs($manager, 'web');
+        foreach ($keys as $key) {
+            $response = $this->get("/management/operations/$key")->assertOk();
+            $response->assertInertia(fn (Assert $page) => $page->component('management/content/Workspace')
+                ->where('resourceKey', $key)->has('workspace.navigation', 4)
+                ->has('workspace.buildings', $key === 'notification-preferences' ? 0 : 1)
+                ->has('workspace.units', $key === 'documents' ? 1 : 0));
+            if ($key !== 'notification-preferences') {
+                $response->assertInertia(fn (Assert $page) => $page
+                    ->where('workspace.buildings.0.id', $graph['building']->id)
+                    ->where('workspace.buildings.0.abilities.create', true)
+                    ->where('workspace.buildings.0.abilities.update', false));
+                $this->getJson("/api/v1/$key?building_id=".$outside['building']->id)->assertOk()->assertJsonCount(0, 'data');
+            }
+        }
+    }
+
     public function test_announcement_navigation_supports_scoped_api_permission(): void
     {
         $graph = $this->createBuildingGraph();

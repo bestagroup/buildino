@@ -117,6 +117,8 @@ class ScopedOperationalResourcesTest extends TestCase
         );
 
         $documentId = $document->json('data.id');
+        $this->getJson('/api/v1/documents?building_id='.$allowed['building']->id)->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/documents?building_id='.$outside['building']->id)->assertOk()->assertJsonCount(0, 'data');
 
         $this->patchJson(
             "/api/v1/documents/{$documentId}",
@@ -211,6 +213,9 @@ class ScopedOperationalResourcesTest extends TestCase
         ])
             ->assertCreated()
             ->assertJsonPath('data.created_by', $manager->id);
+
+        $this->getJson('/api/v1/meeting-minutes?building_id='.$allowed['building']->id)->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/meeting-minutes?building_id='.$outside['building']->id)->assertOk()->assertJsonCount(0, 'data');
 
         $this->getJson('/api/v1/meeting-minutes')
             ->assertOk()

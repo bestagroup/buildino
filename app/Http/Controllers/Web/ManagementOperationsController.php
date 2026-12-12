@@ -112,10 +112,8 @@ class ManagementOperationsController extends Controller
             $configuration
         );
 
-        if ($resource === 'announcements' && !request()->boolean('editor')) {
-            $ids = app(\App\Services\Security\BuildingPermissionScopeService::class)->buildingIds(request()->user(), 'announcements.view');
-            $buildings = \App\Models\Building::query()->with('blocks:id,building_id,title')->when($ids !== null, fn ($q) => $q->whereIn('id', $ids ?? []))->get(['id', 'title']);
-            return view('management.announcements', compact('buildings'));
+        if (($configuration['group'] ?? null) === 'content') {
+            return app(ContentWorkspacePageController::class)(request(), $resource, $configuration, $ui, $permissions);
         }
 
         if ($resource === 'bill-inquiry') {
