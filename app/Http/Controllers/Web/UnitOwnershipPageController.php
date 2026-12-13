@@ -32,6 +32,8 @@ final class UnitOwnershipPageController extends Controller
             ])
             ->values();
 
+        $buildingId = $request->integer('building_id');
+        abort_if($request->filled('building_id') && ! $buildings->contains('id', $buildingId), 403);
         $initialUnit = null;
         if ($request->integer('unit_id') > 0) {
             $unit = Unit::query()->with('floor.block.building')->find($request->integer('unit_id'));
@@ -39,6 +41,7 @@ final class UnitOwnershipPageController extends Controller
             $block = $floor?->block;
 
             if ($block && $buildings->contains('id', $block->building_id)) {
+                abort_if($buildingId && $buildingId !== (int) $block->building_id, 422);
                 $initialUnit = [
                     'buildingId' => $block->building_id,
                     'blockId' => $block->id,
@@ -58,6 +61,7 @@ final class UnitOwnershipPageController extends Controller
                 'actorId' => $user->id,
                 'buildings' => $buildings,
                 'initialUnit' => $initialUnit,
+                'initialBuildingId' => $buildingId,
                 'usersUrl' => route('management.operations.show', 'users'),
                 'userFields' => config('management_crud.resources.users.fields', []),
                 'buildingSetupUrl' => route('management.building-setup'),

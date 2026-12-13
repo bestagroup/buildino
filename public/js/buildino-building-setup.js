@@ -15,7 +15,7 @@
         const chosen = config.buildings.find((building) => Number(building.id) === Number(config.initialBuildingId)) || (config.buildings.length === 1 ? config.buildings[0] : null);
         const block = newBlock(); engine.resizeFloors(block, 3);
         const complex = config.complexes.find((item) => Number(item.id) === Number(config.initialComplexId));
-        return { token: crypto.randomUUID(), mode: config.startNew || complex && !config.initialBuildingId ? 'new' : config.buildings.length ? 'existing' : 'new', buildingId: chosen?.id || '', title: '', complexMode: complex || !config.canCreateComplex ? 'existing' : 'standalone', complexId: complex?.id || (config.complexes.length === 1 ? config.complexes[0].id : ''), complexTitle: '', provinceId: '', cityId: '', province: '', city: '', address: '', postalCode: '', parkingCount: 0, storageCount: 0, blocks: [block], started: false, loadedBuildingId: null };
+        return { token: crypto.randomUUID(), mode: config.startNew || complex && !config.initialBuildingId ? 'new' : config.buildings.length ? 'existing' : 'new', buildingId: chosen?.id || '', title: '', complexMode: complex || (!config.canCreateComplex && !config.canAddStandalone) ? 'existing' : 'standalone', complexId: complex?.id || (config.complexes.length === 1 ? config.complexes[0].id : ''), complexTitle: '', provinceId: '', cityId: '', province: '', city: '', address: '', postalCode: '', parkingCount: 0, storageCount: 0, blocks: [block], started: false, loadedBuildingId: null };
     };
     let draft = freshDraft();
     let step = 0;
@@ -47,9 +47,10 @@
         }
     };
     const api = async (path, options = {}) => {
-        const url = new URL(path, `${config.apiBase}/`);
+        const standalone = path === 'setup-standalone';
+        const url = standalone ? new URL(config.completeUrl + '/standalone', location.origin) : new URL(path, config.apiBase + '/');
         const base = new URL(`${config.apiBase}/`);
-        if (url.origin !== window.location.origin || !url.pathname.startsWith(base.pathname)) throw new Error('مسیر دریافت اطلاعات معتبر نیست.');
+        if (url.origin !== window.location.origin || (!standalone && !url.pathname.startsWith(base.pathname))) throw new Error('مسیر دریافت اطلاعات معتبر نیست.');
         await pauseIfNeeded();
         let response;
         try { response = await fetch(url, { credentials: 'same-origin', ...options, headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': config.csrfToken } }); }
@@ -248,7 +249,7 @@
         form.setAttribute('aria-busy', 'true');
         query('[data-setup-saving-label]').textContent = 'در حال بررسی و ثبت ساختار…';
         try {
-            const result = await engine.execute(draft, api, ({ done, total, label }) => {
+            const result = await engine.execute({ ...draft, useStandalone: config.canAddStandalone && !config.canCreateComplex }, api, ({ done, total, label }) => {
                 query('[data-setup-progress]').value = Math.round(done / Math.max(total, 1) * 100);
                 query('[data-setup-saving-label]').textContent = `در حال ثبت: ${label}`;
                 query('[data-setup-saving-count]').textContent = `${fa(done)} از ${fa(total)} بخش بررسی و ثبت شد`;

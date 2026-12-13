@@ -31,12 +31,15 @@ final class UnitOccupancyPageController extends Controller
                     && $permissions->allows($user, 'users.view', $building),
             ])->values();
 
+        $buildingId = $request->integer('building_id');
+        abort_if($request->filled('building_id') && ! $buildings->contains('id', $buildingId), 403);
         $initialUnit = null;
         if ($request->integer('unit_id') > 0) {
             $unit = Unit::query()->with('floor.block')->find($request->integer('unit_id'));
             $floor = $unit?->floor;
             $block = $floor?->block;
             if ($block && $buildings->contains('id', $block->building_id)) {
+                abort_if($buildingId && $buildingId !== (int) $block->building_id, 422);
                 $initialUnit = [
                     'buildingId' => $block->building_id,
                     'blockId' => $block->id,
@@ -56,6 +59,7 @@ final class UnitOccupancyPageController extends Controller
                 'userFields' => config('management_crud.resources.users.fields', []),
                 'buildings' => $buildings,
                 'initialUnit' => $initialUnit,
+                'initialBuildingId' => $buildingId,
                 'usersUrl' => route('management.operations.show', 'users'),
             ],
         ]);

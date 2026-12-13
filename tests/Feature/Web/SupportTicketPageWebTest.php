@@ -55,6 +55,18 @@ final class SupportTicketPageWebTest extends TestCase
             ->where('workspace.buildings', fn ($items) => collect($items)->every(fn ($item) => ! $item['abilities']['update'])));
     }
 
+    public function test_building_filter_is_applied_before_pagination(): void
+    {
+        $first = $this->createBuildingGraph();
+        $second = $this->createBuildingGraph();
+        $user = $this->createUser();
+        $this->grant($user, $first['building'], ['support-tickets.view']);
+        $ticket = $this->ticket($user, $first);
+        $this->ticket($user, $second);
+        $this->actingAs($user)->getJson('/api/v1/support-tickets?per_page=1&building_id='.$first['building']->id)
+            ->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.id', $ticket->id);
+    }
+
     private function ticket($user, array $graph, array $attributes = []): SupportTicket
     {
         return SupportTicket::query()->create(array_merge(['ticket_number' => 'SUP-'.uniqid(), 'user_id' => $user->id, 'building_id' => $graph['building']->id, 'unit_id' => $graph['unit']->id, 'subject' => 'پیگیری', 'description' => 'شرح درخواست', 'priority' => 'medium', 'status' => 'open'], $attributes));

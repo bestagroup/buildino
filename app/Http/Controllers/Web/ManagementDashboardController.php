@@ -88,6 +88,7 @@ class ManagementDashboardController extends Controller
                     $user,
                 'buildings' =>
                     $buildings,
+                'canAddStandalone' => app(\App\Services\Web\SelfRegistrationService::class)->canAddStandalone($user),
                 'selectedBuilding' =>
                     $selectedBuilding,
                 'dashboard' =>

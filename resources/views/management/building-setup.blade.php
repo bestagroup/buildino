@@ -52,7 +52,7 @@
             <div class="setup-section-heading"><span>گام اول</span><h3 id="setup-building-title" tabindex="-1">کدام ساختمان یا بلوک را تکمیل می‌کنید؟</h3><p>برای ادامه ثبت‌نام، همان مورد انتخاب‌شده را تکمیل کنید.</p></div>
             <div class="setup-choice-grid" role="group" aria-label="روش شروع" @if (! $setupConfig['canCreateBuilding']) hidden @endif>
                 <label class="setup-choice" @if ($setupConfig['buildings']->isEmpty()) hidden @endif><input type="radio" name="mode" value="existing" data-setup-field="mode"><span><strong>ادامه راه‌اندازی مورد موجود</strong><small>طبقات و واحدها را تکمیل می‌کنم</small></span></label>
-                <label class="setup-choice" @if (! $setupConfig['canCreateBuilding']) hidden @endif><input type="radio" name="mode" value="new" data-setup-field="mode"><span><strong>{{ $setupConfig['canCreateComplex'] ? 'ساختمان یا بلوک جدید' : 'بلوک جدید مجتمع' }}</strong><small>طبقات و واحدهای آن را تعریف می‌کنم</small></span></label>
+                <label class="setup-choice" @if (! $setupConfig['canCreateBuilding']) hidden @endif><input type="radio" name="mode" value="new" data-setup-field="mode"><span><strong>{{ ($setupConfig['canCreateComplex'] || ($setupConfig['canAddStandalone'] ?? false)) ? 'ساختمان یا بلوک جدید' : 'بلوک جدید مجتمع' }}</strong><small>طبقات و واحدهای آن را تعریف می‌کنم</small></span></label>
             </div>
             <div data-setup-existing>
                 @if ($setupConfig['buildings']->count() === 1)
@@ -76,7 +76,8 @@
             <div class="setup-fields" data-setup-new hidden>
                 <label class="setup-field setup-wide"><span data-setup-new-title-label>نام ساختمان</span><input type="text" name="title" data-setup-field="title" maxlength="255" placeholder="مثلاً ساختمان سرو" autocomplete="organization"></label>
                 <label class="setup-field setup-wide"><span>این ساختمان در یک مجتمع قرار دارد؟</span><select name="complexMode" data-setup-field="complexMode" data-required="1">
-                    @if ($setupConfig['canCreateComplex'])<option value="standalone">ساختمان مستقل</option><option value="new">بلوک یک مجتمع جدید</option>@endif
+                    @if ($setupConfig['canCreateComplex'] || ($setupConfig['canAddStandalone'] ?? false))<option value="standalone">ساختمان مستقل</option>@endif
+                    @if ($setupConfig['canCreateComplex'])<option value="new">بلوک یک مجتمع جدید</option>@endif
                     @if ($setupConfig['complexes']->isNotEmpty())<option value="existing">بلوک یک مجتمع تحت مدیریت من</option>@endif
                 </select></label>
                 <label class="setup-field setup-wide" data-setup-complex-name hidden><span>نام مجتمع</span><input type="text" name="complexTitle" data-setup-field="complexTitle" maxlength="255" placeholder="مثلاً مجتمع بهار"></label>

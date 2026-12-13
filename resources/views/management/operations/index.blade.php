@@ -72,7 +72,7 @@
                     <x-management.operation-card
                         :title="$resource['title']"
                         :description="$resource['description'] ?? ''"
-                        :url="route('management.operations.show', $resource['key'])"
+                        :url="route('management.operations.show', ['resource' => $resource['key']] + request()->only('building_id'))"
                     />
                 @endforeach
             </div>

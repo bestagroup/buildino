@@ -188,8 +188,39 @@ final class SelfRegistrationService
                 : 'tenant';
     }
 
+    public function canAddStandalone(User $user): bool
+    {
+        return UserRoleAssignment::query()->active()
+            ->where('user_id', $user->id)
+            ->where('scope_type', (new Building)->getMorphClass())
+            ->whereNull('ends_at')
+            ->whereHas('role', fn ($query) => $query->where('name', 'building_manager'))
+            ->whereIn('scope_id', Building::query()->select('id')->where('is_active', true))
+            ->exists();
+    }
+
+    public function addStandalone(User $user, array $data): Building
+    {
+        return DB::transaction(function () use ($user, $data) {
+            User::query()->lockForUpdate()->findOrFail($user->id);
+            abort_unless($this->canAddStandalone($user), 403);
+            $code = 'SET-B-'.substr(hash('sha256', $user->id.':'.$data['token']), 0, 36);
+            $existing = Building::query()->where('code', $code)->first();
+            if ($existing) {
+                abort_unless(app(\App\Support\Authorization\PermissionChecker::class)->allows($user, 'blocks.create', $existing), 403);
+                return $existing;
+            }
+
+            $building = $this->createWorkspace(['persona' => 'building_manager'] + $data, $code);
+            $this->assignRole($user, $this->role('building_manager'), $building);
+
+            return $building;
+        }, 3);
+    }
+
     private function createWorkspace(
-        array $data
+        array $data,
+        ?string $buildingCode = null
     ): Model {
         $complex = Complex::query()->create([
             'code' => $this->uniqueCode(
@@ -223,7 +254,7 @@ final class SelfRegistrationService
                 'block_manager', 'complex_manager' => 'complex_block',
                 default => null,
             },
-            'code' => $this->uniqueCode(
+            'code' => $buildingCode ?? $this->uniqueCode(
                 Building::class,
                 'BLD'
             ),
@@ -232,10 +263,10 @@ final class SelfRegistrationService
             'postal_code' => $data['postal_code'] ?? null,
             'timezone' => 'Asia/Tehran',
             'currency' => 'IRR',
-            'floors_count' => 0,
-            'units_count' => 0,
-            'parking_count' => 0,
-            'storage_count' => 0,
+            'floors_count' => $data['floors_count'] ?? 0,
+            'units_count' => $data['units_count'] ?? 0,
+            'parking_count' => $data['parking_count'] ?? 0,
+            'storage_count' => $data['storage_count'] ?? 0,
             'is_active' => true,
         ]);
 

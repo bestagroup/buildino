@@ -366,7 +366,7 @@
         message('success', 'حساب کاربری ساخته شد؛ برای اتصال او به واحد، ثبت سکونت را تکمیل کنید.');
     });
     const initial = config.initialUnit;
-    fields.building.value = String(initial?.buildingId || (buildings.size === 1 ? [...buildings.keys()][0] : ''));
+    fields.building.value = String(initial?.buildingId || config.initialBuildingId || (buildings.size === 1 ? [...buildings.keys()][0] : ''));
     window.BuildinoSelect2?.refresh(fields.building);
     if (fields.building.value) loadBlocks(initial); else showStep('unit');
 })();

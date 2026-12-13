@@ -564,7 +564,7 @@ final class SelfRegistrationWebTest extends TestCase
         $this->assertSame('standalone', $building->structure_type);
         $this->assertSame('standalone', $building->complex->workspace_type);
         $this->get('/management/building-setup?building_id='.$building->id)->assertOk()
-            ->assertViewHas('setupConfig', fn ($config) => $config['initialBuildingId'] === $building->id && !$config['canCreateBuilding']);
+            ->assertViewHas('setupConfig', fn ($config) => $config['initialBuildingId'] === $building->id && $config['canCreateBuilding'] && $config['canAddStandalone']);
         $this->get('/management')->assertSee('ادامه راه‌اندازی');
     }
 

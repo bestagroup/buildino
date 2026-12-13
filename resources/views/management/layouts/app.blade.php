@@ -153,7 +153,7 @@
                     'url' =>
                         route(
                             'management.operations.show',
-                            $key
+                            ['resource' => $key] + request()->only('building_id')
                         ),
                 ]
             )
@@ -173,7 +173,7 @@
             <button type="button" class="sidebar-mobile-close" id="sidebarMobileClose" aria-label="بستن منو"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
             <a
                 class="sidebar__brand"
-                href="{{ route('management.dashboard') }}"
+                href="{{ route('management.dashboard', request()->only('building_id')) }}"
                 aria-label="Buildino"
             >
                 <img class="buildino-brand-image buildino-brand-image--horizontal-light" src="{{ asset('images/buildino-logo-horizontal-light.svg') }}" alt="بیلدینو Buildino" decoding="async">
@@ -270,7 +270,7 @@
 
                 <div class="nav-group__items">
                     <a
-                        href="{{ route('management.dashboard') }}"
+                        href="{{ route('management.dashboard', request()->only('building_id')) }}"
                         class="nav-link {{
                             request()->routeIs('management.dashboard')
                                 ? 'is-active'
@@ -291,7 +291,7 @@
                     </a>
 
                     @if (($nav['at_a_glance'] ?? false) && app(\App\Support\Authorization\PermissionChecker::class)->allowsAnyScope($user, 'reports.financial.view'))
-                        <a href="{{ \Illuminate\Support\Facades\Route::has('management.at-a-glance') ? route('management.at-a-glance') : url('/management/at-a-glance') }}" class="nav-link {{ request()->routeIs('management.at-a-glance') ? 'is-active' : '' }}" data-nav-key="at-a-glance" @if(request()->routeIs('management.at-a-glance')) aria-current="page" @endif>
+                        <a href="{{ \Illuminate\Support\Facades\Route::has('management.at-a-glance') ? route('management.at-a-glance', request()->only('building_id')) : url('/management/at-a-glance') }}" class="nav-link {{ request()->routeIs('management.at-a-glance') ? 'is-active' : '' }}" data-nav-key="at-a-glance" @if(request()->routeIs('management.at-a-glance')) aria-current="page" @endif>
                             <span class="nav-link__icon">@include('management.partials.icon', ['name' => 'building'])</span>
                             <span class="nav-link__label">در یک نگاه</span>
                         </a>
@@ -299,7 +299,7 @@
 
                     @if ($nav['operations'] ?? false)
                         <a
-                            href="{{ route('management.operations.index') }}"
+                            href="{{ route('management.operations.index', request()->only('building_id')) }}"
                             class="nav-link {{
                                 request()->routeIs('management.operations.index')
                                     ? 'is-active'

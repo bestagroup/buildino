@@ -203,6 +203,15 @@
         if (draft.mode === 'existing') {
             building = (await api(`buildings/${draft.buildingId}`)).data;
             if (!positiveId(building?.id) || !same(building.id, draft.buildingId)) throw new Error('ساختمان انتخاب‌شده در دسترس نیست.');
+        } else if (draft.useStandalone && draft.complexMode === 'standalone') {
+            building = await create('setup-standalone', {
+                token: draft.token, building_title: draft.title.trim(), province: draft.province, city: draft.city,
+                address: draft.address || null, postal_code: draft.postalCode || null,
+                floors_count: counts.floors, units_count: counts.units,
+                parking_count: Number(draft.parkingCount || 0), storage_count: Number(draft.storageCount || 0),
+            });
+            tick('محل ساختمان', true);
+            tick('ساختمان', true);
         } else {
             let complexId = draft.complexId;
             if (draft.complexMode !== 'existing') {

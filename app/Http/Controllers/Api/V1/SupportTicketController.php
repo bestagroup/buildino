@@ -19,8 +19,10 @@ class SupportTicketController extends Controller
     ): JsonResponse {
         $this->authorize('viewAny', SupportTicket::class);
 
+        $request->validate(['building_id' => ['sometimes', 'integer', 'min:1']]);
         $items = $access
             ->visibleQuery($request->user())
+            ->when($request->filled('building_id'), fn ($query) => $query->where('building_id', $request->integer('building_id')))
             ->with([
                 'supportCategory:id,title',
                 'assignedTo:id,first_name,last_name,mobile',

@@ -314,6 +314,33 @@ final class BuildingSetupWebTest extends TestCase
         $this->assertSame(0, $graph['unit']->unitOccupancies()->count());
     }
 
+    public function test_manager_can_add_an_isolated_building_and_navigate_by_building(): void
+    {
+        $first = $this->createBuildingGraph()['building'];
+        $user = $this->assigned('building_manager', $first);
+        $this->actingAs($user)->get('/management/building-setup?new=1')->assertOk()
+            ->assertViewHas('setupConfig', fn ($config) => $config['startNew'] && ! $config['canCreateComplex']);
+        $data = ['token' => (string) \Illuminate\Support\Str::uuid(), 'building_title' => 'نیلوفر ۴۶',
+            'province' => 'تهران', 'city' => 'تهران', 'parking_count' => 2, 'storage_count' => 1,
+            'floors_count' => 1, 'units_count' => 2, 'complex_id' => $first->complex_id];
+        $path = '/management/building-setup/standalone';
+        $id = $this->postJson($path, $data)->assertOk()->json('data.id');
+        $this->postJson($path, $data)->assertOk()->assertJsonPath('data.id', $id);
+        $this->assertNotEquals($first->complex_id, Building::findOrFail($id)->complex_id);
+        $this->assertDatabaseCount('buildings', 2);
+        $this->get("/management/building-setup?building_id=$id")->assertOk()
+            ->assertViewHas('setupConfig', fn ($config) => $config['buildings']->contains('id', $id));
+        $this->get("/management?building_id=$id")->assertOk()->assertSee("operations?building_id=$id", false)->assertSee('ثبت ساختمان جدید');
+        $this->get("/management/operations?building_id=$id")->assertOk()->assertSee("ownerships?building_id=$id", false);
+        foreach (['ownerships' => 'ownershipConfig', 'occupancies' => 'occupancyConfig'] as $key => $config) {
+            $this->get("/management/operations/$key?building_id=$id")->assertOk()
+                ->assertViewHas($config, fn ($value) => $value['initialBuildingId'] === $id);
+        }
+        $this->get("/management/operations/bill-inquiry?building_id=$id")->assertOk()
+            ->assertSee('value="'.$id.'" selected', false);
+        $this->actingAs($this->assigned('finance_manager', $first))->postJson($path, $data)->assertForbidden();
+    }
+
     private function assigned(string $role, $scope = null): User
     {
         $user = $this->createUser();

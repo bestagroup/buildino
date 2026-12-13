@@ -187,3 +187,19 @@ test('all pages are read before treating a record as absent', async () => {
     }, 'first');
     assert.equal(rows.length, 2); assert.deepEqual(calls, ['first', 'second']);
 });
+
+test('manager standalone setup only writes children of the newly assigned building', async () => {
+    const plan = { ...draft(), useStandalone: true, buildingId: 1 };
+    const db = memoryApi();
+    const result = await engine.execute(plan, async (path, options) => {
+        if (path === 'setup-standalone') {
+            assert.equal(JSON.parse(options.body).token, plan.token);
+            return { data: { id: 9, complex_id: 12 } };
+        }
+        assert.doesNotMatch(path, /^(complexes|buildings\?)/);
+        return db.api(path, options);
+    });
+    assert.equal(result.buildingId, 9);
+    assert.equal(db.data.blocks[0].building_id, 9);
+    assert.equal(db.data.units.length, 4);
+});

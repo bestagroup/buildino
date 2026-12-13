@@ -4,6 +4,33 @@
     const root = document.documentElement;
     const body = document.body;
 
+    // Keep navigation local to this tab. Changing the building invalidates child selections.
+    const buildingSelectors = [
+        'form[action$="/management"] select[name="building_id"]', '#inquiry-building',
+        '[data-ownership-building]', '[data-occupancy-building]', '[data-finance-building]',
+        '[data-ticket-building-filter]', '[data-service-building-filter]', '#content-building',
+    ];
+    document.addEventListener('change', event => {
+        const field = event.target;
+        if (!(field instanceof HTMLSelectElement) || !field.matches(buildingSelectors.join(','))) return;
+        const apply = url => {
+            if (field.value) url.searchParams.set('building_id', field.value);
+            else url.searchParams.delete('building_id');
+            return url;
+        };
+        document.querySelectorAll('a[href]').forEach(link => {
+            const url = new URL(link.href, location.href);
+            if (url.origin === location.origin && /^\/management(?:\/operations(?:\/[\w-]+)?|\/at-a-glance)?\/?$/.test(url.pathname)
+                && !url.searchParams.has('unit_id') && !url.searchParams.has('charge_period_id')) {
+                link.href = apply(url).href;
+            }
+        });
+        if (field.name === 'building_id') return; // Dashboard uses a GET form.
+        const current = apply(new URL(location.href));
+        for (const key of ['unit_id', 'floor_id', 'block_id', 'charge_period_id', 'unit_invoice_id', 'page']) current.searchParams.delete(key);
+        history.replaceState(history.state, '', current);
+    }, true);
+
     const storage = {
         get(key, fallback = null) {
             try {

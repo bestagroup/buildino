@@ -169,6 +169,9 @@
     </div>
 </section>
 @endif
+@if ($canAddStandalone ?? false)
+    <div class="core-flow__actions"><a class="is-primary" href="{{ route('management.building-setup', ['new' => 1]) }}">ثبت ساختمان جدید</a></div>
+@endif
 <section class="hero-panel" id="overview">
     <div class="hero-panel__copy">
         <span class="eyebrow">
@@ -209,6 +212,8 @@
             <select name="building_id">
                 @if ($platformAccess)
                     <option value="">نمای کل پلتفرم</option>
+                @elseif ($buildings->count() > 1)
+                    <option value="">همه ساختمان‌های تحت مدیریت</option>
                 @endif
 
                 @foreach ($buildings as $building)

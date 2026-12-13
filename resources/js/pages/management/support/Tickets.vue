@@ -17,6 +17,15 @@ const props = defineProps<{ workspace: SupportWorkspace; navigation: SupportLink
 const root = ref<HTMLElement | null>(null), view = ref<'list' | 'detail' | 'editor'>('list');
 const rows = ref<SupportTicketRow[]>([]), selected = ref<SupportTicketRow | null>(null), detailId = ref<number | null>(null);
 const loading = ref(false), busy = ref(false), uncertain = ref(false), error = ref(''), success = ref('');
+const buildingFilter = ref(String(props.workspace.initial.building_id || ''));
+const changeBuilding = () => {
+    const url = new URL(location.href);
+    url.searchParams.delete('unit_id');
+    if (buildingFilter.value) url.searchParams.set('building_id', buildingFilter.value);
+    else url.searchParams.delete('building_id');
+    history.replaceState(history.state, '', url);
+    void load();
+};
 const search = ref(''), status = ref(''), priority = ref(''), page = ref(1), lastPage = ref(1), total = ref(0);
 const kind = ref('create'), step = ref(0), form = ref<CrudRecord>({}), errors = ref<Record<string, string[]>>({}), discard = ref(false), confirmation = ref('');
 const assigneeSearch = ref(''), assignees = ref<{ value: number; label: string }[]>([]), lookupLoading = ref(false), lookupError = ref('');
@@ -60,7 +69,7 @@ const unknownOutcome = (caught: unknown) => !(caught instanceof ApiError) || cau
 const load = async (target = 1) => {
     const version = ++listTicket; loading.value = true; rows.value = []; error.value = '';
     try {
-        const payload = await request<{ data: Record<string, unknown>[]; current_page: number; last_page: number; total: number }>('/api/v1/support-tickets?' + new URLSearchParams({ page: String(target), per_page: '20', ...(status.value ? { status: status.value } : {}), ...(priority.value ? { priority: priority.value } : {}) }));
+        const payload = await request<{ data: Record<string, unknown>[]; current_page: number; last_page: number; total: number }>('/api/v1/support-tickets?' + new URLSearchParams({ page: String(target), per_page: '20', ...(buildingFilter.value ? { building_id: buildingFilter.value } : {}), ...(status.value ? { status: status.value } : {}), ...(priority.value ? { priority: priority.value } : {}) }));
         if (disposed || version !== listTicket) return;
         rows.value = payload.data.map(normalizeTicket); page.value = payload.current_page; lastPage.value = payload.last_page; total.value = payload.total; uncertain.value = false;
     } catch (caught) { if (!disposed && version === listTicket) report(caught); }
@@ -102,7 +111,7 @@ const openEditor = async (nextKind = 'create') => {
     if (busy.value || uncertain.value || (nextKind === 'create' ? !props.workspace.canCreate : !actions.value.includes(nextKind))) return;
     if (nextKind === 'create') { selected.value = null; detailId.value = null; }
     kind.value = nextKind; step.value = 0; discard.value = false; error.value = ''; errors.value = {}; success.value = ''; assigneeSearch.value = '';
-    const initialBuilding = props.workspace.buildings.find(item => String(item.id) === props.workspace.initial.building_id && item.canCreate);
+    const initialBuilding = props.workspace.buildings.find(item => String(item.id) === buildingFilter.value && item.canCreate);
     const initialUnit = props.workspace.units.find(item => String(item.id) === props.workspace.initial.unit_id && item.building_id === initialBuilding?.id && item.canCreate);
     form.value = nextKind === 'edit' ? { building_id: selected.value!.building_id ? String(selected.value!.building_id) : '', unit_id: selected.value!.unit_id ? String(selected.value!.unit_id) : '', support_category_id: selected.value!.support_category_id ? String(selected.value!.support_category_id) : '', subject: selected.value!.subject, priority: selected.value!.priority, description: selected.value!.description }
         : nextKind === 'create' ? { building_id: initialBuilding ? String(initialBuilding.id) : '', unit_id: initialUnit ? String(initialUnit.id) : '', support_category_id: '', subject: '', priority: 'medium', description: '' }
@@ -165,12 +174,12 @@ onBeforeUnmount(() => { disposed = true; listTicket++; detailTicket++; historyTi
 </script>
 
 <template>
-    <SupportFrame title="تیکت‌های پشتیبانی" resource-key="support-tickets" :navigation="navigation"
+    <SupportFrame :building-id="buildingFilter" title="تیکت‌های پشتیبانی" resource-key="support-tickets" :navigation="navigation"
         description="ثبت درخواست، گفت‌وگو و پیگیری تا حل مشکل">
     <div ref="root" class="ticket-page" data-ticket-page>
         <div v-if="error" role="alert" tabindex="-1" class="ownership-alert ownership-alert--error" data-ticket-error>{{ error }}</div><div v-if="success" role="status" class="ownership-alert ownership-alert--success">{{ success }}</div>
         <section v-if="view === 'list'" class="ownership-card" :aria-busy="loading"><div class="ownership-card__heading ownership-card__heading--split finance-heading"><div><h3 id="ticket-list-title" tabindex="-1">تیکت‌ها</h3><p>{{ money(total) }} تیکت با فیلتر انتخاب‌شده</p></div><div class="finance-actions"><button type="button" class="ownership-button" :disabled="loading" @click="load(page)">به‌روزرسانی</button><button v-if="workspace.canCreate" type="button" class="ownership-button ownership-button--primary" data-ticket-create @click="openEditor()">+ تیکت جدید</button></div></div>
-            <div class="finance-filters finance-filters--three"><label class="ownership-field"><span>جست‌وجو در همین صفحه</span><input v-model="search" type="search" placeholder="موضوع، شماره، دسته یا کارشناس"></label><label class="ownership-field"><span>وضعیت</span><select v-select2 v-model="status" data-ticket-status  @change="load()"><option value="">همه وضعیت‌ها</option><option v-for="(label, value) in ticketStatuses" :key="value" :value="value">{{ label }}</option></select></label><label class="ownership-field"><span>اولویت</span><select v-select2 v-model="priority" data-ticket-priority  @change="load()"><option value="">همه اولویت‌ها</option><option v-for="(label, value) in ticketPriorities" :key="value" :value="value">{{ label }}</option></select></label></div>
+            <div class="finance-filters"><label class="ownership-field"><span>ساختمان</span><select v-select2 v-model="buildingFilter" data-ticket-building-filter @change="changeBuilding"><option value="">همه ساختمان‌ها و تیکت‌های عمومی</option><option v-for="item in workspace.buildings" :key="item.id" :value="String(item.id)">{{ item.title }}</option></select></label><label class="ownership-field"><span>جست‌وجو در همین صفحه</span><input v-model="search" type="search" placeholder="موضوع، شماره، دسته یا کارشناس"></label><label class="ownership-field"><span>وضعیت</span><select v-select2 v-model="status" data-ticket-status  @change="load()"><option value="">همه وضعیت‌ها</option><option v-for="(label, value) in ticketStatuses" :key="value" :value="value">{{ label }}</option></select></label><label class="ownership-field"><span>اولویت</span><select v-select2 v-model="priority" data-ticket-priority  @change="load()"><option value="">همه اولویت‌ها</option><option v-for="(label, value) in ticketPriorities" :key="value" :value="value">{{ label }}</option></select></label></div>
             <p v-if="loading" role="status" class="finance-empty">در حال دریافت تیکت‌ها…</p><p v-else-if="!shown.length" class="finance-empty">{{ search ? 'در این صفحه موردی پیدا نشد.' : 'تیکتی با این فیلترها وجود ندارد.' }}</p><div v-else class="ticket-list"><article v-for="row in shown" :key="row.id" class="ticket-record"><div><div class="ticket-record__heading"><h4>{{ row.subject }}</h4><span class="ticket-state" :data-state="row.status">{{ ticketStatuses[row.status] }}</span><span v-if="row.priority !== 'medium'" class="ticket-priority" :data-priority="row.priority">{{ ticketPriorities[row.priority] }}</span></div><p><bdi>{{ row.ticket_number }}</bdi> · {{ buildingName(row.building_id) }} · {{ row.support_category?.title || 'بدون دسته‌بندی' }}</p><p>کارشناس: {{ personName(row.assignee) }} · {{ ticketDateTime(row.created_at) }}</p></div><button type="button" class="ownership-button" data-ticket-open :aria-label="'پیگیری تیکت ' + row.subject" @click="openDetail(row.id)">مشاهده و پیگیری</button></article></div>
             <nav v-if="lastPage > 1" class="ownership-actions finance-pagination" aria-label="صفحه‌بندی تیکت‌ها"><button type="button" class="ownership-button" :disabled="loading || page <= 1" @click="load(page - 1)">صفحه قبل</button><span>صفحه {{ money(page) }} از {{ money(lastPage) }}</span><button type="button" class="ownership-button" :disabled="loading || page >= lastPage" @click="load(page + 1)">صفحه بعد</button></nav>
         </section>

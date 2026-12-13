@@ -17,6 +17,28 @@ use Illuminate\Support\Facades\DB;
 
 final class BuildingSetupActionsController extends Controller
 {
+    public function standalone(Request $request, \App\Services\Web\SelfRegistrationService $registration,
+        \App\Services\System\IranLocations $locations, PermissionChecker $permissions): JsonResponse
+    {
+        abort_unless($permissions->allowsAnyScope($request->user(), 'blocks.create'), 403);
+        $data = $request->validate([
+            'token' => 'required|uuid',
+            'building_title' => 'required|string|max:255',
+            'province' => 'required|string|max:100',
+            'city' => 'required|string|max:100',
+            'address' => 'nullable|string|max:2000',
+            'postal_code' => 'nullable|string|max:20',
+            'parking_count' => 'required|integer|min:0|max:65535',
+            'storage_count' => 'required|integer|min:0|max:65535',
+            'floors_count' => 'required|integer|min:1|max:65535',
+            'units_count' => 'required|integer|min:1|max:65535',
+        ]);
+        abort_unless($locations->cityByName($data['province'], $data['city']), 422);
+        $building = $registration->addStandalone($request->user(), $data);
+
+        return response()->json(['data' => $building->only('id', 'complex_id')]);
+    }
+
     public function complete(Request $request, Building $building, PermissionChecker $permissions, BuildingUserImportService $people): JsonResponse
     {
         foreach (['blocks.create', 'floors.create', 'units.create'] as $permission) {

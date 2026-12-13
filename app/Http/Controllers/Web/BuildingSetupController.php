@@ -52,11 +52,14 @@ final class BuildingSetupController extends Controller
                 ->map(fn ($complex) => ['id' => $complex->id, 'title' => $complex->title, 'code' => $complex->code, 'workspaceType' => $complex->workspace_type])->values()
             : collect();
 
-        $canCreateBuilding = $permissions->allowsAnyScope($user, 'buildings.create')
+        $standalone = app(\App\Services\Web\SelfRegistrationService::class)->canAddStandalone($user);
+        $canCreateBuilding = $standalone || $permissions->allowsAnyScope($user, 'buildings.create')
             && ($permissions->allows($user, 'complexes.create') || $complexes->isNotEmpty());
         $startNew = $canCreateBuilding && $request->boolean('new');
-        $initialBuildingId = $request->integer('building_id') ?: ($startNew || $request->filled('complex_id')
-            ? 0 : ($incomplete->first()?->id ?? ($available->count() === 1 ? $available->first()->id : 0)));
+        $initialBuildingId = $startNew ? 0 : $request->integer('building_id');
+        if (! $startNew && ! $initialBuildingId && ! $request->filled('complex_id')) {
+            $initialBuildingId = $incomplete->first()?->id ?? ($available->count() === 1 ? $available->first()->id : 0);
+        }
         $selected = $available->firstWhere('id', $initialBuildingId);
         $completedSetup = null;
         if ($selected?->setup_completed_at && ! $incomplete->contains('id', $selected->id)) {
@@ -83,6 +86,7 @@ final class BuildingSetupController extends Controller
                 'buildings' => $buildings,
                 'complexes' => $complexes,
                 'canCreateComplex' => $permissions->allows($user, 'complexes.create'),
+                'canAddStandalone' => $standalone,
                 'canCreateBuilding' => $canCreateBuilding,
                 'startNew' => $startNew,
                 'completedSetup' => $completedSetup,
