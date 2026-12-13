@@ -63,6 +63,28 @@ for (const scenario of ['completed', 'completed-with-stale-draft', 'incomplete-d
                     expect(!root.querySelector('[data-setup-step="2"]').hidden,'Unfinished work did not resume at its saved step');
                     expect(!root.querySelector('[data-setup-resume]').hidden,'Draft recovery hint missing');
                 }
+                if (${scenario === 'incomplete-draft'}) {
+                    const panel = '[data-setup-units] ';
+                    const adjust = (selector, delta) => root.querySelector(selector).parentElement.querySelector('[data-count-step="' + delta + '"]').click();
+                    const counts = () => JSON.parse(sessionStorage.getItem(key)).draft.blocks[0].floors.map(f => f.units.length).join(',');
+                    Array.prototype.findLastIndex = undefined;
+                    window.structuredClone = undefined;
+                    adjust(panel + '[data-floor="0"] [data-floor-count]', -1);
+                    expect(counts() === '1,2,2', 'First floor did not shrink');
+                    expect(root.querySelector('[data-setup-review]').textContent.includes('۵ واحد'), 'Review did not decrease');
+                    root.querySelector(panel + '[data-floor="1"]').open = true;
+                    adjust(panel + '[data-floor="1"] [data-floor-count]', 1);
+                    expect(counts() === '1,3,2' && root.querySelector(panel + '[data-floor="1"]').open, 'Edited floor closed or changed another floor');
+                    expect(root.querySelector('[data-setup-review]').textContent.includes('۶ واحد'), 'Review out of sync');
+                    root.querySelector('[data-setup-previous]').click();
+                    adjust('[data-block-field="floorCount"]', -1);
+                    expect(counts() === '1,3', 'Floor count did not decrease');
+                    adjust('[data-block-field="unitsPerFloor"]', -1);
+                    adjust('[data-block-field="floorCount"]', 1);
+                    expect(counts() === '1,1,1', 'Bulk count or new floor incorrect');
+                    adjust('[data-setup-blocks] [data-floor="1"] [data-floor-count]', 1);
+                    expect(counts() === '1,2,1', 'Independent count did not persist');
+                }
                 expect(calls===0,'Return unexpectedly wrote or loaded structure');
                 document.getElementById('result').dataset.ok='true';
             } catch(error) {document.getElementById('result').textContent=error.stack;}

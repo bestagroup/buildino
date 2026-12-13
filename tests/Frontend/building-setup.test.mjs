@@ -203,3 +203,29 @@ test('manager standalone setup only writes children of the newly assigned buildi
     assert.equal(db.data.blocks[0].building_id, 9);
     assert.equal(db.data.units.length, 4);
 });
+
+test('draft can shrink to one floor and one unit, then expand with independent counts', async () => {
+    const plan = draft(), block = plan.blocks[0];
+    engine.resizeFloors(block, 1);
+    engine.resizeUnits(block, block.floors[0], 1);
+    assert.deepEqual(block.floors.map(f => f.units.length), [1]);
+    engine.resizeFloors(block, 3);
+    engine.resizeUnits(block, block.floors[1], 0);
+    engine.resizeUnits(block, block.floors[2], 3);
+    assert.deepEqual(block.floors.map(f => f.units.length), [1, 0, 3]);
+    const server = memoryApi();
+    await engine.execute(plan, server.api);
+    assert.deepEqual(server.data.units.map(unit => unit.unit_number), ['1', '2', '3', '4']);
+    assert.deepEqual(server.data.floors.map(f => server.data.units.filter(u => u.floor_id === f.id).length), [1, 0, 3]);
+});
+
+test('bulk reductions protect existing rows and allow a single unit on the first floor', () => {
+    const block = draft().blocks[0];
+    block.floors[1].units.forEach(unit => { unit.existing = true; });
+    block.floors[1].existing = true;
+    engine.resizeAllUnits(block, 1);
+    assert.deepEqual(block.floors.map(f => f.units.length), [1, 2]);
+    engine.resizeFloors(block, 1);
+    assert.equal(block.floors[0].number, 2);
+    assert.equal(block.floors[0].units.length, 2);
+});

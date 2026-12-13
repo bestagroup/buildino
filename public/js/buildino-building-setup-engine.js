@@ -60,28 +60,32 @@
             }
         }
     };
+    // Only trim draft rows, even when saved and new items are interleaved.
+    const trimDraft = (rows, target) => {
+        for (let i = rows.length - 1; i >= 0 && rows.length > target; i--) {
+            if (!rows[i].existing) rows.splice(i, 1);
+        }
+    };
+    const clampCount = (value, min) => Math.max(min, Math.min(100, Math.trunc(Number(value) || 0)));
+    const setUnits = (block, floor, target) => {
+        trimDraft(floor.units, target);
+        while (floor.units.length < target) floor.units.push(makeUnit(block));
+    };
     const resizeUnits = (block, floor, count) => {
-        const minimum = floor.units.filter((unit) => unit.existing).length;
-        const target = Math.max(minimum, Math.min(100, Math.trunc(Number(count) || 0)));
-        while (floor.units.length > target) {
-            const index = floor.units.findLastIndex((unit) => !unit.existing);
-            if (index < 0) break;
-            floor.units.splice(index, 1);
+        setUnits(block, floor, clampCount(count, 0));
+        if (block.floors.every(item => item.units.length === floor.units.length)) {
+            block.unitsPerFloor = floor.units.length;
         }
-        while (floor.units.length < target) {
-            floor.units.push(makeUnit(block));
-        }
-
+        renumberGeneratedUnits(block);
+    };
+    const resizeAllUnits = (block, count) => {
+        block.unitsPerFloor = clampCount(count, 0);
+        for (const floor of block.floors) setUnits(block, floor, block.unitsPerFloor);
         renumberGeneratedUnits(block);
     };
     const resizeFloors = (block, count) => {
-        const minimum = block.floors.filter((floor) => floor.existing).length;
-        const target = Math.max(1, minimum, Math.min(100, Math.trunc(Number(count) || 1)));
-        while (block.floors.length > target) {
-            const index = block.floors.findLastIndex((floor) => !floor.existing);
-            if (index < 0) break;
-            block.floors.splice(index, 1);
-        }
+        const target = clampCount(count, 1);
+        trimDraft(block.floors, target);
         while (block.floors.length < target) {
             const number = block.floors.length
                 ? Math.max(
@@ -92,7 +96,7 @@
                 : Number(block.startFloor ?? 1);
             const floor = { number, title: labelForFloor(number), units: [] };
             block.floors.push(floor);
-            resizeUnits(block, floor, block.unitsPerFloor ?? 2);
+            setUnits(block, floor, clampCount(block.unitsPerFloor ?? 2, 0));
         }
 
         renumberGeneratedUnits(block);
@@ -176,6 +180,7 @@
                 entry.floors.push({ number: Number(floor.floor_number), title: floor.title || labelForFloor(Number(floor.floor_number)), existing: true, id: floor.id, units: units.map((unit) => ({ id: unit.id, unit_number: unit.unit_number, auto_numbered: false, usage_type: unit.usage_type, existing: true, area: unit.area ?? '', bedrooms: unit.bedrooms ?? '' })) });
             }
             entry.floors.sort((a, b) => a.number - b.number);
+            if (entry.floors.length) entry.unitsPerFloor = entry.floors[0].units.length;
             entry.startFloor =
                 entry.floors[0]?.number ?? 1;
             result.push(entry);
@@ -276,5 +281,5 @@
         }
         return { buildingId: building.id, complexId: building.complex_id, firstUnitId, created, people, ...counts };
     };
-    root.BuildinoBuildingSetupEngine = Object.freeze({ labelForFloor, totals, resizeUnits, resizeFloors, renumberGeneratedUnits, normalizeMobile, validate, execute, readStructure, list });
+    root.BuildinoBuildingSetupEngine = Object.freeze({ labelForFloor, totals, resizeUnits, resizeAllUnits, resizeFloors, renumberGeneratedUnits, normalizeMobile, validate, execute, readStructure, list });
 })(typeof window === 'undefined' ? globalThis : window);

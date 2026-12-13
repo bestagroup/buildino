@@ -66,7 +66,9 @@
 .setup-badge { display: inline-flex; padding: 3px 9px; margin-inline-start: 8px; border-radius: 7px; color: var(--success); background: var(--success-soft); font-size: 11px; font-weight: 500; }
 .setup-counter { display: grid; grid-template-columns: 44px minmax(48px,1fr) 44px; align-items: center; width: 164px; max-width: 100%; border: 1px solid var(--border-strong); border-radius: 11px; background: var(--surface); overflow: hidden; }
 .setup-counter > button { min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--primary-700); font: inherit; font-size: 20px; cursor: pointer; }
-.setup-counter > button:hover { background: var(--primary-50); }
+.setup-floor-counts { grid-column: 1/-1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 178px), 1fr)); gap: 12px; }
+.setup-counter > button:disabled { opacity: .45; cursor: not-allowed; }
+.setup-counter > button:not(:disabled):hover { background: var(--primary-50); }
 .setup-counter > button:focus-visible { border-radius: 8px; }
 .setup-counter input { min-height: 44px; padding: 6px 2px; border: 0; border-inline: 1px solid var(--border); border-radius: 0; background: transparent; text-align: center; font-weight: 700; appearance: textfield; -moz-appearance: textfield; }
 .building-setup .setup-counter input { direction: ltr; text-align: center; }
