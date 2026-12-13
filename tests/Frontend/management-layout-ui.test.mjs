@@ -17,16 +17,20 @@ test('management layout: mobile sidebar, header spacing, access grid and real im
     const page = mode => `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${styles.map(name => '<link rel="stylesheet" href="/public/css/' + name + '.css">').join('')}<body class="management-body sidebar-collapsed"><div class="management-shell">
     <aside class="sidebar" id="managementSidebar"><div class="sidebar__top"><button type="button" id="sidebarMobileClose" class="sidebar-mobile-close">بستن</button><a class="sidebar__brand" href="#"><span class="buildino-brand-image--horizontal-light">بیلدینو</span><span class="buildino-brand-compact">B</span></a><button id="sidebarCollapse" class="sidebar-collapse-button">جمع</button></div><nav><section class="nav-group is-open" data-nav-group="general"><button data-nav-toggle class="nav-group__title"><span>صفحات مدیریت</span></button><div class="nav-group__items"><a class="nav-link" href="#dashboard"><span class="nav-link__label">داشبورد</span></a><a class="nav-link" href="#operations"><span class="nav-link__label">مرکز عملیات</span></a></div></section></nav></aside>
     <button id="sidebarBackdrop" class="sidebar-backdrop" aria-label="بستن منو"></button>
-    <main class="main-area"><header class="topbar"><div class="topbar__start"><button class="icon-button mobile-menu" id="sidebarToggle">منو</button><div class="page-heading"><h1>ورود کاربران از اکسل</h1></div></div><div data-popover><button data-popover-trigger>حساب</button><div class="popover-menu" data-popover-menu>گزینه‌ها</div></div><div class="topbar__center"></div><div></div></header><div class="page-content">
+    <main class="main-area"><header class="topbar"><div class="topbar__start"><button class="icon-button mobile-menu" id="sidebarToggle">منو</button><div class="page-heading"><h1>ورود کاربران از اکسل</h1></div></div><details data-popover><summary data-popover-trigger>حساب</summary><div class="popover-menu" data-popover-menu>گزینه‌ها</div></details><div class="topbar__center"></div><div></div></header><div class="page-content">
     ${mode === 'preview' ? preview : upload}
     <section class="crud-group"><div class="crud-resource-grid crud-resource-grid--access">${Array.from({ length: 5 }, (_, index) => '<a class="crud-resource-card" href="#">گزینه ' + index + '</a>').join('')}</div></section>
     </div></main></div><pre id="result" hidden></pre><script>localStorage.setItem('buildino-sidebar-collapsed','1');
     if(innerWidth===320) {
         const match=window.matchMedia.bind(window);
         window.matchMedia=query=>{const media=match(query);return {get matches(){return media.matches},addListener:fn=>media.addListener(fn)}};
-    }</script><script src="/public/js/buildino-management.js"></script><script>
+    }</script><script src="/public/js/buildino-admin-shell.js"></script><script>
     const $=s=>document.querySelector(s),expect=(value,message)=>{if(!value)throw Error(message);};
     (async()=>{
+        const trigger=$('[data-popover-trigger]');
+        trigger.click();
+        expect(trigger.parentElement.open && $('.popover-menu').getBoundingClientRect().height>0 && getComputedStyle($('.popover-menu')).visibility==='visible','Topbar did not open');
+        document.body.click();expect(!trigger.parentElement.open,'Topbar did not close');
         if(innerWidth<=1040){
             expect(!document.body.classList.contains('sidebar-collapsed'),'Desktop collapse leaked onto mobile');
             expect($('#managementSidebar').inert,'Closed mobile sidebar remains focusable');
@@ -41,9 +45,6 @@ test('management layout: mobile sidebar, header spacing, access grid and real im
             close.click();expect(!$('.main-area').inert&&document.activeElement===$('#sidebarToggle'),'Close did not release page/focus');
             $('#sidebarToggle').click();document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));expect($('#managementSidebar').inert,'Escape failed');
             $('#sidebarToggle').click();$('#sidebarBackdrop').click();expect(!document.body.classList.contains('sidebar-open'),'Backdrop failed');
-            const trigger=$('[data-popover-trigger]');
-            trigger.click();expect(trigger.getAttribute('aria-expanded')==='true','Topbar did not open');
-            document.body.click();expect(trigger.getAttribute('aria-expanded')==='false','Topbar did not close');
             const header=$('.topbar').getBoundingClientRect();expect(header.left>=12&&header.right<=innerWidth-12,'Header touches screen edges');
         }else{
             const cards=[...document.querySelectorAll('.crud-resource-grid--access > *')].map(el=>el.getBoundingClientRect());

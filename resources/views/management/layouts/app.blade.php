@@ -755,12 +755,11 @@
                 </div>
             </div>
 
-            <div
+            <details name="management-topbar"
                 class="topbar-menu topbar__wallet"
                 data-popover
             >
-                <button
-                    type="button"
+                <summary
                     class="wallet-summary-trigger"
                     data-popover-trigger
                     data-bs-toggle="tooltip"
@@ -806,7 +805,7 @@
                             ?? 'IRR'
                         }}
                     </span>
-                </button>
+                </summary>
 
                 <div
                     class="popover-menu popover-menu--wallet"
@@ -917,7 +916,7 @@
                         </div>
                     @endif
                 </div>
-            </div>
+            </details>
 
             <div class="topbar__center">
                 <button
@@ -942,12 +941,11 @@
             </div>
 
             <div class="topbar__actions">
-                <div
+                <details name="management-topbar"
                     class="topbar-menu"
                     data-popover
                 >
-                    <button
-                        type="button"
+                    <summary
                         class="notification-trigger"
                         data-popover-trigger
                         aria-label="اعلان‌ها"
@@ -974,7 +972,7 @@
                                     : $headerUnreadCount
                             }}
                         </span>
-                    </button>
+                    </summary>
 
                     <div
                         class="popover-menu popover-menu--notifications"
@@ -1104,7 +1102,7 @@
                             </a>
                         </div>
                     </div>
-                </div>
+                </details>
 
 {{--                @if ($quickCreate->isNotEmpty())--}}
 {{--                    <div class="topbar-menu" data-popover>--}}
@@ -1179,9 +1177,8 @@
                     </span>
                 </button>
 
-                <div class="topbar-menu" data-popover>
-                    <button
-                        type="button"
+                <details name="management-topbar" class="topbar-menu" data-popover>
+                    <summary
                         class="user-menu-trigger"
                         data-popover-trigger
                     >
@@ -1215,7 +1212,7 @@
                                 'size' => 14,
                             ]
                         )
-                    </button>
+                    </summary>
 
                     <div
                         class="popover-menu popover-menu--user"
@@ -1325,7 +1322,7 @@
                             </button>
                         </form>
                     </div>
-                </div>
+                </details>
             </div>
         </header>
 
@@ -1435,7 +1432,7 @@
 ></script>
 
 <script
-    src="{{ asset('js/buildino-management.js') }}?v={{ filemtime(public_path('js/buildino-management.js')) }}"
+    src="{{ asset('js/buildino-admin-shell.js') }}?v={{ filemtime(public_path('js/buildino-admin-shell.js')) }}"
     defer
 ></script>
 

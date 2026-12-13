@@ -936,24 +936,24 @@ html[data-theme="dark"] .theme-icon--dark {
     top: calc(100% + 9px);
     left: 0;
     width: 280px;
-    visibility: hidden;
-    opacity: 0;
-    transform: translateY(-7px) scale(.985);
+
     overflow: hidden;
     border: 1px solid var(--border);
     border-radius: 15px;
     background: var(--surface);
     box-shadow: var(--shadow-lg);
-    transition:
-        opacity var(--transition),
-        transform var(--transition),
-        visibility var(--transition);
+    max-height: calc(100vh - 100px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
-[data-popover].is-open .popover-menu {
-    visibility: visible;
-    opacity: 1;
-    transform: translateY(0) scale(1);
+.topbar-menu > summary {
+    list-style: none;
+    user-select: none;
+}
+
+.topbar-menu > summary::-webkit-details-marker {
+    display: none;
 }
 
 .popover-menu__heading {

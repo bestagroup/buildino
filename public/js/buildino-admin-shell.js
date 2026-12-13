@@ -448,28 +448,17 @@
        Popovers
     ---------------------------------------------------------------- */
 
-    const popovers = [
-        ...document.querySelectorAll(
-            "[data-popover]"
-        ),
-    ];
-
-    const setPopover = (popover, open) => {
-        popover.classList.toggle('is-open', open);
-        popover.querySelector('[data-popover-trigger]')?.setAttribute('aria-expanded', String(open));
-    };
+    // Native details keeps header navigation usable if scripts are unavailable.
+    const popovers = document.querySelectorAll('details[data-popover]');
     const closePopovers = (except = null) => {
-        popovers.forEach(popover => {
-            if (popover !== except) setPopover(popover, false);
+        popovers.forEach(menu => {
+            if (menu !== except && menu.open) menu.open = false;
         });
     };
-    popovers.forEach(popover => {
-        setPopover(popover, false);
-        popover.querySelector('[data-popover-trigger]')?.addEventListener('click', () => {
-            closePopovers(popover);
-            setPopover(popover, !popover.classList.contains('is-open'));
-        });
-    });
+    // Browsers without named details groups still open one panel at a time.
+    popovers.forEach(menu => menu.addEventListener('toggle', () => {
+        if (menu.open) closePopovers(menu);
+    }));
     const dismissOutside = event => {
         if (!event.target.closest('[data-popover]')) closePopovers();
     };
