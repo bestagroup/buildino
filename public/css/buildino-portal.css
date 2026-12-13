@@ -2078,3 +2078,20 @@ html[data-theme="dark"] .portal-modal .btn-close {
         width: 100%;
     }
 }
+
+@media (max-width: 980px) {
+    html { scrollbar-gutter: auto; }
+    .portal-sidebar .portal-nav { flex-shrink: 0; }
+    .portal-topbar .portal-mobile-menu {
+        min-width: 44px;
+        min-height: 44px;
+        flex-shrink: 0;
+        touch-action: manipulation;
+    }
+    .portal-topbar .dropdown-menu {
+        max-height: calc(100vh - 100px);
+        max-height: calc(100dvh - 100px - env(safe-area-inset-bottom));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+}

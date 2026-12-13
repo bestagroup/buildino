@@ -4753,3 +4753,39 @@ tbody tr:hover td {
         display: none;
     }
 }
+
+@media (max-width: 1040px) {
+    html { scrollbar-gutter: auto; }
+    .management-body .sidebar__nav { flex-shrink: 0; }
+    .management-body .nav-group.is-open .nav-group__items { max-height: none; }
+    .management-body .nav-group:not(.is-open) .nav-group__items { visibility: hidden; }
+    .management-body .nav-group__title,
+    .management-body .topbar :is(.mobile-menu, .notification-trigger, .user-menu-trigger, .icon-button) {
+        min-height: 44px;
+        min-width: 44px;
+        flex-shrink: 0;
+        touch-action: manipulation;
+    }
+    .management-body .topbar .popover-menu {
+        max-height: calc(100vh - 100px);
+        max-height: calc(100dvh - 100px - env(safe-area-inset-bottom));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        white-space: normal;
+    }
+}
+@media (max-width: 760px) {
+    .management-body .topbar .popover-menu {
+        position: fixed;
+        inset: 84px 12px auto;
+        width: auto;
+    }
+    .management-body .wallet-summary-trigger { width: 44px; }
+}
+@media (max-width: 420px) {
+    .management-body .topbar .page-heading h1 {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}

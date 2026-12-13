@@ -352,17 +352,6 @@
             closeMobileSidebar
         );
 
-    if (
-        storage.get(
-            "buildino-sidebar-collapsed"
-        ) === "1"
-        && window.innerWidth > 1040
-    ) {
-        body.classList.add(
-            "sidebar-collapsed"
-        );
-    }
-
     sidebarCollapse
         ?.addEventListener(
             "click",
@@ -388,12 +377,20 @@
         if (!mobileSidebar.matches) body.classList.remove('sidebar-open');
         syncSidebar();
     };
-    mobileSidebar.addEventListener('change', applySidebarViewport);
+    // Older mobile WebKit exposes only the MediaQueryList listener API.
+    if (mobileSidebar.addEventListener) mobileSidebar.addEventListener('change', applySidebarViewport);
+    else mobileSidebar.addListener?.(applySidebarViewport);
+    window.addEventListener('pageshow', event => {
+        if (!event.persisted) return;
+        body.classList.remove('sidebar-open');
+        applySidebarViewport();
+        closePopovers();
+    });
     applySidebarViewport();
     document.addEventListener('keydown', event => {
         if (event.key !== 'Tab' || !mobileSidebar.matches || !body.classList.contains('sidebar-open')) return;
-        const items = [...(sidebar?.querySelectorAll('a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]') || [])].filter(item => item.getClientRects().length && getComputedStyle(item).visibility !== 'hidden');
-        const first = items[0], last = items.at(-1);
+        const items = [...(sidebar?.querySelectorAll('a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]') || [])].filter(item => !item.closest('[inert]') && item.getClientRects().length && getComputedStyle(item).visibility !== 'hidden');
+        const first = items[0], last = items[items.length - 1];
         if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
     });
@@ -427,43 +424,25 @@
                 );
             }
 
-            group
-                .querySelector(
-                    "[data-nav-toggle]"
-                )
-                ?.addEventListener(
-                    "click",
-                    () => {
-                        group.classList.toggle(
-                            "is-open"
-                        );
-
-                        storage.set(
-                            `buildino-nav-${name}`,
-                            group.classList
-                                .contains(
-                                    "is-open"
-                                )
-                                ? "1"
-                                : "0"
-                        );
-                    }
-                );
+            const toggle = group.querySelector('[data-nav-toggle]');
+            const items = group.querySelector('.nav-group__items');
+            const syncGroup = () => {
+                const expanded = group.classList.contains('is-open');
+                toggle?.setAttribute('aria-expanded', String(expanded));
+                if (items) items.inert = !expanded;
+            };
+            syncGroup();
+            toggle?.addEventListener('click', () => {
+                const expanded = group.classList.toggle('is-open');
+                syncGroup();
+                storage.set(`buildino-nav-${name}`, expanded ? '1' : '0');
+            });
         }
     );
 
-    document
-        .querySelectorAll(
-            ".sidebar .nav-link"
-        )
-        .forEach(
-            (link) => {
-                link.addEventListener(
-                    "click",
-                    closeMobileSidebar
-                );
-            }
-        );
+    sidebar?.querySelectorAll('a[href]:not([aria-disabled="true"])').forEach(link => {
+        link.addEventListener('click', closeMobileSidebar);
+    });
 
     /* ---------------------------------------------------------------
        Popovers
@@ -475,70 +454,27 @@
         ),
     ];
 
-    const closePopovers = (
-        except = null
-    ) => {
-        popovers.forEach(
-            (popover) => {
-                if (
-                    popover
-                    !== except
-                ) {
-                    popover.classList
-                        .remove(
-                            "is-open"
-                        );
-                }
-            }
-        );
+    const setPopover = (popover, open) => {
+        popover.classList.toggle('is-open', open);
+        popover.querySelector('[data-popover-trigger]')?.setAttribute('aria-expanded', String(open));
     };
-
-    popovers.forEach(
-        (popover) => {
-            popover
-                .querySelector(
-                    "[data-popover-trigger]"
-                )
-                ?.addEventListener(
-                    "click",
-                    (event) => {
-                        event.stopPropagation();
-
-                        const next =
-                            ! popover.classList
-                                .contains(
-                                    "is-open"
-                                );
-
-                        closePopovers(
-                            popover
-                        );
-
-                        popover.classList
-                            .toggle(
-                                "is-open",
-                                next
-                            );
-                    }
-                );
-
-            popover
-                .querySelector(
-                    "[data-popover-menu]"
-                )
-                ?.addEventListener(
-                    "click",
-                    (event) =>
-                        event
-                            .stopPropagation()
-                );
-        }
-    );
-
-    document.addEventListener(
-        "click",
-        () => closePopovers()
-    );
+    const closePopovers = (except = null) => {
+        popovers.forEach(popover => {
+            if (popover !== except) setPopover(popover, false);
+        });
+    };
+    popovers.forEach(popover => {
+        setPopover(popover, false);
+        popover.querySelector('[data-popover-trigger]')?.addEventListener('click', () => {
+            closePopovers(popover);
+            setPopover(popover, !popover.classList.contains('is-open'));
+        });
+    });
+    const dismissOutside = event => {
+        if (!event.target.closest('[data-popover]')) closePopovers();
+    };
+    document.addEventListener('pointerdown', dismissOutside, true);
+    document.addEventListener('click', dismissOutside);
 
     /* ---------------------------------------------------------------
        Bootstrap helpers + Persian presentation

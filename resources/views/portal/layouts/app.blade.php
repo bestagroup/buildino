@@ -24,7 +24,7 @@
 
     <link rel="stylesheet" href="{{ asset('css/buildino-foundation.css') }}">
 
-    <link rel="stylesheet" href="{{ asset('css/buildino-portal.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/buildino-portal.css') }}?v={{ filemtime(public_path('css/buildino-portal.css')) }}">
 
     @stack('styles')
 

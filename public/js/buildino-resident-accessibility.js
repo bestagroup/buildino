@@ -18,7 +18,13 @@
     document.getElementById('portalSidebarBackdrop')?.addEventListener('click', close);
     toggle.addEventListener('click', () => { sync(); if (open()) menu.querySelector('[data-resident-sidebar-close], a[href]')?.focus(); });
     new MutationObserver(sync).observe(body, { attributes: true, attributeFilter: ['class'] });
-    mobile.addEventListener('change', () => { body.classList.remove('portal-sidebar-open'); sync(); });
+    const resetMenu = () => {
+        body.classList.remove('portal-sidebar-open');
+        sync();
+    };
+    if (mobile.addEventListener) mobile.addEventListener('change', resetMenu);
+    else mobile.addListener?.(resetMenu);
+    window.addEventListener('pageshow', event => { if (event.persisted) resetMenu(); });
     menu.addEventListener('click', (event) => {
         if (mobile.matches && event.target.closest('a[href], [data-invitation-open]')) close();
     });
