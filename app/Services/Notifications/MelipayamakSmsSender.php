@@ -6,6 +6,7 @@ use App\Contracts\Notifications\SmsSender;
 use App\Data\Notifications\SmsTemplateMessage;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 
 final class MelipayamakSmsSender implements SmsSender
@@ -56,9 +57,15 @@ final class MelipayamakSmsSender implements SmsSender
             return ['accepted' => true, 'provider' => 'melipayamak', 'provider_template' => (string) $bodyId, 'provider_message_id' => (string) $value];
         }
         // Explicit rejection/rate limit is safe to route elsewhere; malformed/5xx is ambiguous.
-        $rejected = $response->status() === 429 || ($response->successful()
+        $rejected = in_array($response->status(), [401, 403, 429], true) || ($response->successful()
             && is_numeric($status) && ((string) $status !== '1'
                 || (is_numeric($value) && (int) $value <= 100)));
+        Log::warning('Melipayamak SMS request failed', [
+            'purpose' => $message->purpose,
+            'http_status' => $response->status(),
+            'provider_status' => preg_match('/^-?\d{1,3}$/D', (string) $status) ? $status : null,
+            'safe_to_fallback' => $rejected,
+        ]);
         throw new SmsTransportException($rejected, $rejected
             ? 'Melipayamak rejected the SMS request.' : 'Melipayamak returned an ambiguous response.');
     }

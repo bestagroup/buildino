@@ -17,6 +17,7 @@ use App\Services\Web\ManagementDashboardAccessService;
 use App\Services\System\IranLocations;
 use Database\Seeders\RoleMatrixSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\CreatesBuildingDomainData;
@@ -53,6 +54,50 @@ final class SelfRegistrationWebTest extends TestCase
             OtpSender::class,
             $this->otpSender
         );
+    }
+
+    public function test_registration_and_resend_use_live_sms_transport_with_backup(): void
+    {
+        $this->app->forgetInstance(OtpSender::class);
+        config([
+            'notifications.sms_provider' => 'failover',
+            'notifications.melipayamak.username' => 'test',
+            'notifications.melipayamak.password' => 'test',
+            'notifications.ghasedak.api_key' => 'test',
+        ]);
+        Http::preventStrayRequests();
+        Http::fake([
+            'rest.payamak-panel.com/*' => Http::response([], 401),
+            'api.ghasedaksms.com/*' => Http::sequence()
+                ->push(['result' => 'success'])
+                ->push(['result' => 'error'])
+                ->push(['result' => 'success']),
+        ]);
+        $mobile = '09120000109';
+        $this->post('/register', $this->managementPayload('building_manager', $mobile))
+            ->assertRedirect(route('register.verify'));
+        Http::assertSent(fn ($request) => ($request['to'] ?? null) === $mobile
+            && $request['bodyId'] === 604158 && preg_match('/^\d{6}$/D', $request['text']));
+        Http::assertSent(fn ($request) => ($request['receptor'] ?? null) === $mobile
+            && $request['template'] === 'buildinoverify' && preg_match('/^\d{6}$/D', $request['param1']));
+        $this->travel(61)->seconds();
+        $this->from('/register/verify')->post('/register/otp/resend')
+            ->assertSessionHasErrors('mobile')->assertSessionHas('buildino.pending_registration');
+        $this->assertDatabaseMissing('otp_codes', ['identifier' => $mobile, 'consumed_at' => null]);
+        $this->post('/register/otp/resend')->assertSessionHas('status');
+        $this->assertDatabaseHas('otp_codes', ['identifier' => $mobile, 'consumed_at' => null]);
+        Http::assertSentCount(5);
+    }
+
+    public function test_log_only_provider_cannot_claim_registration_success_in_production(): void
+    {
+        $this->app->forgetInstance(OtpSender::class);
+        config(['notifications.sms_provider' => 'log']);
+        $this->app->instance('env', 'production');
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        $this->from('/register')->post('/register', $this->managementPayload('building_manager', '09120000109'))
+            ->assertSessionHasErrors('mobile')->assertSessionMissing('buildino.pending_registration');
+        $this->assertDatabaseMissing('otp_codes', ['consumed_at' => null]);
     }
 
     public function test_login_pages_offer_role_aware_registration(): void

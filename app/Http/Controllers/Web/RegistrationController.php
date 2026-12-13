@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Web\RegisterRequest;
 use App\Http\Requests\Web\VerifyRegistrationOtpRequest;
 use App\Services\Auth\OtpService;
+use App\Services\Notifications\SmsTransportException;
 use App\Services\System\IranLocations;
 use App\Services\UnitInvitationService;
 use App\Services\Web\SelfRegistrationService;
@@ -14,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -75,15 +77,7 @@ final class RegistrationController extends Controller
                 $data
             );
 
-        $otp->request(
-            (string) $data['mobile'],
-            'sms',
-            (string) config(
-                'self_registration.otp_purpose',
-                'registration'
-            ),
-            $request->ip()
-        );
+        $this->requestRegistrationCode($otp, (string) $data['mobile'], $request->ip());
 
         $pending = Arr::only($data, [
             'persona',
@@ -220,20 +214,30 @@ final class RegistrationController extends Controller
                 ]);
         }
 
-        $otp->request(
-            (string) $pending['mobile'],
-            'sms',
-            (string) config(
-                'self_registration.otp_purpose',
-                'registration'
-            ),
-            $request->ip()
-        );
+        $this->requestRegistrationCode($otp, (string) $pending['mobile'], $request->ip());
 
         return back()->with(
             'status',
             'کد تأیید جدید ارسال شد.'
         );
+    }
+
+    private function requestRegistrationCode(OtpService $otp, string $mobile, ?string $ip): void
+    {
+        try {
+            $otp->request($mobile, 'sms', (string) config('self_registration.otp_purpose', 'registration'), $ip);
+        } catch (SmsTransportException $exception) {
+            // HTTP exceptions can contain the OTP, credentials or the full mobile number.
+            Log::error('Registration OTP request failed', [
+                'provider' => config('notifications.sms_provider'),
+                'recipient_suffix' => substr($mobile, -4),
+                'safe_to_fallback' => $exception->safeToFallback,
+            ]);
+
+            throw ValidationException::withMessages([
+                'mobile' => 'سامانه نتوانست ارسال کد ثبت‌نام را تأیید کند. لطفاً کمی بعد دوباره درخواست دهید.',
+            ]);
+        }
     }
 
     public function invitation(
