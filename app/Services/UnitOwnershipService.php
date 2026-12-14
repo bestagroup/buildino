@@ -20,6 +20,15 @@ final class UnitOwnershipService
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            if (($data['is_active'] ?? true) && UnitOwnership::where('unit_id', $data['unit_id'])
+                ->where('user_id', $data['user_id'])->where('is_active', true)
+                ->where(fn ($q) => $q->whereNull('ends_at')->orWhereDate('ends_at', '>=', $data['starts_at']))
+                ->when($data['ends_at'] ?? null, fn ($q, $end) => $q
+                    ->where(fn ($dates) => $dates->whereNull('starts_at')->orWhereDate('starts_at', '<=', $end)))
+                ->exists()) {
+                throw ValidationException::withMessages(['user_id' => 'برای این کاربر در همین واحد و بازه، مالکیت ثبت شده است.']);
+            }
+
             $this->validateOwnershipPercentage(
                 unitId: (int) $data['unit_id'],
                 percentage: $data['ownership_percentage'] ?? null

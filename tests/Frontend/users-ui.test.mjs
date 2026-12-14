@@ -39,6 +39,7 @@ test('users: actual Vue wizard, scoped actions, validation, P05, retries and res
             const body=JSON.parse(options.body);posts.push(body);
             if(fail==='validation'){fail='';return reply({errors:{mobile:['شماره تکراری است.']}},422);}
             if(fail==='server'){fail='';return reply({message:'SQLSTATE sensitive database detail'},500);}
+            if(body.unit_id===7 && body.mobile==='09128888888')return reply({data:{id:4,reused:true,first_name:body.first_name,last_name:body.last_name}});
             const row={...body,id:4,can_update:true,can_delete:true,mobile_verified_at:body.verify_mobile?'2026-11-04':null,email_verified_at:body.verify_email?'2026-11-04':null};data.push(row);return reply({data:row},201);
         }
         if(method==='PATCH'){const body=JSON.parse(options.body);patches.push(body);const row=data.find(r=>r.id===Number(url.pathname.split('/').at(-1)));Object.assign(row,body);return reply({data:row});}
@@ -106,6 +107,7 @@ test('users: actual Vue wizard, scoped actions, validation, P05, retries and res
         openDialog();await tick();expect($('.user-create-dialog [name="mobile"]').value==='09127777777','Cancel lost entered user details');
         fail='validation';await dialogSubmit();expect($('.user-create-dialog [name="mobile"]').getAttribute('aria-invalid')==='true','Modal lost server validation');
         await input('mobile','09128888888');await dialogSubmit();await until(()=>$('[data-user-create-done]'));
+        expect(createdEvent?.user?.reused && !$('.user-create-dialog').textContent.includes('123456789'),'Existing account must not display an initial password');
         expect(createdEvent?.unitId===7&&createdEvent?.user?.id===4,'Modal did not return created user with unit');
         expect($('[data-user-create-done]').textContent.includes(innerWidth===500?'سکونت':'مالکیت'),'Success does not return to the correct process');
         expect($('.user-create-dialog').open&&$('.user-create-dialog').scrollWidth<=$('.user-create-dialog').clientWidth,'Success modal overflows or closes unexpectedly');

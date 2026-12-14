@@ -53,6 +53,13 @@ final class ScopedUserManagementService
                     fn (Builder $assignments) => $assignments->whereHas('role.permissions')
                 );
             });
+            // A local manager must not modify a shared login used outside their scope.
+            $outside = fn (Builder $floors) => $floors->whereNotIn('block_id', $buckets['blocks']);
+            $query->where(function (Builder $users) use ($actor, $outside): void {
+                $users->whereKey($actor->id)->orWhere(fn (Builder $local) => $local
+                    ->whereDoesntHave('unitOwnershipsAsUser.unit.floor', $outside)
+                    ->whereDoesntHave('unitOccupanciesAsUser.unit.floor', $outside));
+            });
             $this->restrictEndedRelations($query, $buckets);
         }
 
@@ -151,8 +158,18 @@ final class ScopedUserManagementService
 
     public function attachCreatedUser(
         User $actor,
-        User $target
+        User $target,
+        ?Building $building = null
     ): void {
+        if ($building) {
+            abort_unless($this->permissions->allows($actor, 'users.create', $building), 403);
+            ManagedUserScope::firstOrCreate([
+                'user_id' => $target->id, 'scope_type' => $building->getMorphClass(), 'scope_id' => $building->id,
+            ], ['assigned_by' => $actor->id]);
+
+            return;
+        }
+
         if (
             $this->permissions->allows(
                 $actor,

@@ -8,8 +8,10 @@ use App\Models\Building;
 use App\Models\Complex;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\Unit;
 use App\Models\User;
 use App\Models\UserRoleAssignment;
+use App\Services\Web\MobileAccount;
 use App\Services\Web\ScopedUserManagementService;
 use App\Support\Authorization\PermissionChecker;
 use Illuminate\Http\JsonResponse;
@@ -17,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ManagementUserDataController extends Controller
 {
@@ -124,6 +127,45 @@ class ManagementUserDataController extends Controller
             'users.create'
         );
 
+        $building = null;
+        if ($request->has('unit_id')) {
+            $context = $request->validate([
+                'unit_id' => ['required', 'integer', 'min:1'],
+                'purpose' => ['required', 'in:ownership,occupancy'],
+                'editing' => ['sometimes', 'boolean'],
+            ]);
+            $building = Unit::findOrFail($context['unit_id'])->floor?->block?->building;
+            $permission = ($context['purpose'] === 'ownership' ? 'unit-ownerships.' : 'unit-occupancies.')
+                .($request->boolean('editing') ? 'update' : 'create');
+            abort_unless($building && $this->permissions->allows($request->user(), 'users.create', $building)
+                && $this->permissions->allows($request->user(), $permission, $building), 403);
+        }
+
+        $accounts = app(MobileAccount::class);
+        $request->validate(['mobile' => ['required', 'string', 'max:25']]);
+        $number = $accounts->normalize($request->input('mobile'));
+        if ($building || preg_match('/^09[0-9]{9}$/D', $number)) {
+            $request->merge(['mobile' => $number]);
+        }
+        $identity = $request->validate([
+            'first_name' => ['required', 'string', 'max:255'],
+            'last_name' => ['required', 'string', 'max:255'],
+            'mobile' => $building ? ['required', 'regex:/^09[0-9]{9}$/D'] : ['required', 'string', 'max:20'],
+        ]);
+        $existing = $accounts->find($identity['mobile']);
+        if ($existing) {
+            if (! $building || ! $accounts->matches($existing, $identity)) {
+                throw ValidationException::withMessages(['mobile' => 'امکان ثبت با این شماره و مشخصات وجود ندارد. نام و نام خانوادگی حساب را بررسی کنید.']);
+            }
+
+            if ($request->boolean('editing') && ! $this->scopedUsers->applyBuildingUsers(User::whereKey($existing->id), $building)->exists()) {
+                throw ValidationException::withMessages(['mobile' => 'برای ویرایش فقط کاربران همین ساختمان قابل انتخاب‌اند.']);
+            }
+
+            // A match is a picker option only. Membership starts with the actual unit assignment.
+            return response()->json(['data' => ['id' => $existing->id, ...$identity, 'reused' => true]]);
+        }
+
         $data = $request->validate([
             'first_name' =>
                 ['required', 'string', 'max:255'],
@@ -163,7 +205,8 @@ class ManagementUserDataController extends Controller
         $user = DB::transaction(
             function () use (
                 $data,
-                $request
+                $request,
+                $building
             ): User {
                 $user = User::query()->create([
                     'first_name' =>
@@ -211,7 +254,8 @@ class ManagementUserDataController extends Controller
                 $this->scopedUsers
                     ->attachCreatedUser(
                         $request->user(),
-                        $user
+                        $user,
+                        $building
                     );
 
                 return $user;
@@ -242,6 +286,19 @@ class ManagementUserDataController extends Controller
             ),
             403
         );
+
+        if ($request->has('mobile')) {
+            $request->validate(['mobile' => ['required', 'string', 'max:25']]);
+            $accounts = app(MobileAccount::class);
+            $number = $accounts->normalize($request->input('mobile'));
+            $existing = $accounts->find($number);
+            if ($existing && ! $existing->is($user)) {
+                throw ValidationException::withMessages(['mobile' => 'این شماره به حساب دیگری تعلق دارد.']);
+            }
+            if (preg_match('/^09[0-9]{9}$/D', $number)) {
+                $request->merge(['mobile' => $number]);
+            }
+        }
 
         $data = $request->validate([
             'first_name' =>

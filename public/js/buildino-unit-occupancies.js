@@ -230,6 +230,7 @@
         void loadUsers(record);
     };
     const closeEditor = () => { editing = null; ++userGeneration; showStep('records', true); };
+    let matchedAccount = null;
     const loadUsers = async (record = null) => {
         const ticket = ++userGeneration;
         try {
@@ -238,6 +239,13 @@
             if (record) url.searchParams.set('occupancy_id', String(record.id));
             const rows = (await request(url)).data || [];
             if (ticket !== userGeneration) return;
+            if (matchedAccount?.unitId === unitId() && !record) {
+                const user = matchedAccount.user;
+                if (!rows.some(row => Number(row.id) === Number(user.id))) {
+                    rows.push({ id: user.id, label: `${user.first_name} ${user.last_name} — ${user.mobile}`, hasMobile: true });
+                }
+            }
+            matchedAccount = null;
             candidates = rows;
             const options = rows.map(row => ({ ...row, label: row.label + (row.isCurrentOwner ? ' — مالک فعلی این واحد' : '') }));
             setOptions(userSelect, options, rows.length ? 'جست‌وجو و انتخاب ساکن' : 'کاربری برای این ساختمان ثبت نشده است');
@@ -356,14 +364,15 @@
     });
     for (const button of [$('create-user'), $('manage-users')]) button.addEventListener('click', () => {
         if (busy || recordsLoading || !unitId() || !building()?.canCreateUser) return;
-        window.dispatchEvent(new CustomEvent('buildino:user-create', { detail: { unitId: unitId(), unitLabel: $('unit-label').textContent } }));
+        window.dispatchEvent(new CustomEvent('buildino:user-create', { detail: { unitId: unitId(), editing: Boolean(editing), unitLabel: $('unit-label').textContent } }));
     });
     window.addEventListener('buildino:user-create-ready', updateUserButtons);
     window.addEventListener('buildino:user-created', event => {
         if (event.detail?.unitId !== unitId() || !safeId(event.detail?.user?.id)) return;
         createdUserId = safeId(event.detail.user.id);
+        matchedAccount = event.detail.user.reused ? event.detail : null;
         if (currentStep !== 'change') openEditor(); else void loadUsers(editing);
-        message('success', 'حساب کاربری ساخته شد؛ برای اتصال او به واحد، ثبت سکونت را تکمیل کنید.');
+        message('success', 'کاربر انتخاب شد. برای اتصال او به واحد، ثبت سکونت را تکمیل کنید.');
     });
     const initial = config.initialUnit;
     fields.building.value = String(initial?.buildingId || config.initialBuildingId || (buildings.size === 1 ? [...buildings.keys()][0] : ''));

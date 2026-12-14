@@ -75,6 +75,12 @@ for (const kind of ['ownership', 'occupancy']) test(kind + ' steps replace one a
             expect($('form').elements.notes.value === 'یادداشت محفوظ' && $('form').elements.occupancy_type.value === 'resident' && $('form').elements.resident_count.value === '2', 'Modal lost occupancy draft');
             expect(!$('invite-wrap').hidden && writes === 0, 'Candidate metadata or explicit occupancy confirmation lost');
         }
+        window.dispatchEvent(new CustomEvent('buildino:user-created', { detail: { unitId: 7, user: {
+            id: 33, first_name: 'علی', last_name: 'رضایی', mobile: '09123456789', reused: true
+        } } }));
+        await until(() => $('user').value === '33', 'Existing account from a different building was not selected');
+        expect(writes === 0, 'Matching a mobile must not submit the relationship');
+        $('user').value = '2'; $('user').dispatchEvent(new Event('change', { bubbles: true }));
         $('form').dispatchEvent(new Event('submit', { cancelable: true }));
         await until(() => !$('save').disabled, 'Failed save did not settle'); only('editor');
         expect($('form').elements.notes.value === 'یادداشت محفوظ', 'Failure must preserve the form');

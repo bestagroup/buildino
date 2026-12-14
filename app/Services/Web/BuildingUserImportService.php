@@ -90,9 +90,7 @@ final class BuildingUserImportService
         abort_unless($permissions->allows($actor, 'users.create', $building), 403);
         $seen = $identities = $counts = [];
         foreach ($rows as $index => &$row) {
-            if (preg_match('/^9[0-9]{9}$/', $row['mobile'])) {
-                $row['mobile'] = '0'.$row['mobile'];
-            }
+            $row['mobile'] = app(MobileAccount::class)->normalize((string) ($row['mobile'] ?? ''));
             $row['relation'] = ['مالک' => 'owner', 'ساکن' => 'resident', 'مستاجر' => 'tenant', 'مالک ساکن' => 'owner_resident'][$row['relation']] ?? $row['relation'];
             $v = Validator::make($row, [
                 'unit_id' => 'required|integer|min:1', 'unit_number' => 'required|string|max:100',
@@ -131,7 +129,7 @@ final class BuildingUserImportService
             }
             $identities[$row['mobile']] = $identity;
             $user = $this->findUserByMobile($row['mobile']);
-            if ($user && ($user->trashed() || ! $user->is_active || $user->is_blocked || [$user->first_name, $user->last_name ?? ''] !== $identity)) {
+            if ($user && ! app(MobileAccount::class)->matches($user, $row)) {
                 $this->fail('اطلاعات یکی از شماره‌ها با حساب موجود قابل تطبیق نیست؛ ثبت دستی بررسی شود.');
             }
             if ($resident) {
@@ -180,15 +178,7 @@ final class BuildingUserImportService
 
     public function findUserByMobile(string $mobile): ?User
     {
-        $national = substr($mobile, 1);
-        $users = User::withTrashed()->whereIn('mobile', [
-            $mobile, $national, '+98'.$national, '0098'.$national, '98'.$national,
-        ])->get();
-        if ($users->count() > 1) {
-            $this->fail('برای یک شماره موبایل چند حساب موجود است؛ ابتدا حساب‌های تکراری را بررسی کنید.');
-        }
-
-        return $users->first();
+        return app(MobileAccount::class)->find($mobile, 'file');
     }
 
     private function fail(string $message): never

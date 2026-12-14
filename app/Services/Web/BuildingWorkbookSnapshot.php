@@ -6,7 +6,6 @@ use App\Models\Building;
 use App\Models\Unit;
 use App\Models\User;
 use App\Support\Authorization\PermissionChecker;
-use App\Support\Input\DigitNormalizer;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Validation\ValidationException;
 
@@ -15,10 +14,7 @@ final class BuildingWorkbookSnapshot
 {
     public function mobile(string $value): string
     {
-        $value = app(DigitNormalizer::class)->normalize(trim($value));
-        $value = preg_replace('/^(?:\+98|0098|98)(9[0-9]{9})$/', '0$1', $value);
-
-        return preg_match('/^9[0-9]{9}$/', $value) ? '0'.$value : $value;
+        return app(MobileAccount::class)->normalize($value);
     }
 
     public function state(Unit $unit, Building $building): array

@@ -13,7 +13,7 @@ const dialog = ref<HTMLDialogElement | null>(null), busy = ref(false), uncertain
 const closing = ref(false);
 const form = ref<CrudRecord>({ first_name: '', last_name: '', mobile: '', email: '', national_code: '' });
 const errors = ref<Record<string, string[]>>({}), error = ref(''), created = ref<CrudRecord | null>(null);
-const context = ref({ unitId: 0, unitLabel: '' });
+const context = ref({ unitId: 0, editing: false, unitLabel: '' });
 const fields = computed(() => userIdentityFields(props.fields));
 let returnFocus: HTMLElement | null = null;
 let previousOverflow = '';
@@ -22,7 +22,7 @@ const open = async (event: Event) => {
     const detail = (event as CustomEvent).detail;
     if (!Number.isSafeInteger(detail?.unitId) || detail.unitId < 1 || dialog.value?.open) return;
     returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    context.value = { unitId: detail.unitId, unitLabel: String(detail.unitLabel || '') };
+    context.value = { unitId: detail.unitId, editing: Boolean(detail.editing), unitLabel: String(detail.unitLabel || '') };
     if (created.value) { created.value = null; form.value = { first_name: '', last_name: '', mobile: '', email: '', national_code: '' }; }
     if (!uncertain.value) { errors.value = {}; error.value = ''; }
     previousOverflow = document.body.style.overflow; document.body.style.overflow = 'hidden';
@@ -51,7 +51,7 @@ const submit = async () => {
     try {
         const response = await apiRequest<{ data: CrudRecord }>('/management/data/users', {
             method: 'POST', csrfToken: props.csrfToken,
-            body: JSON.stringify({ ...userIdentityValues(form.value), is_active: true, is_blocked: false, verify_mobile: true, verify_email: false }),
+            body: JSON.stringify({ ...userIdentityValues(form.value), unit_id: context.value.unitId, purpose: props.purpose, editing: context.value.editing, is_active: true, is_blocked: false, verify_mobile: true, verify_email: false }),
         });
         if (!response.data?.id) throw new Error('Missing user');
         created.value = response.data;
@@ -79,17 +79,18 @@ onBeforeUnmount(() => { window.removeEventListener('buildino:user-create', open)
 <template>
     <Teleport to="body">
         <dialog ref="dialog" class="user-create-dialog" :class="{ 'is-closing': closing }" aria-labelledby="user-create-title" aria-describedby="user-create-context" @cancel.prevent="close" @close="closed">
-            <header class="user-create-dialog__header"><div><h3 id="user-create-title">{{ created ? 'کاربر ساخته شد' : 'افزودن کاربر' }}</h3><p id="user-create-context">{{ context.unitLabel }}</p></div><button type="button" class="ownership-button user-create-dialog__close" :disabled="busy || closing" aria-label="بستن پنجره افزودن کاربر" @click="close">×</button></header>
+            <header class="user-create-dialog__header"><div><h3 id="user-create-title">{{ created ? (created.reused ? 'حساب موجود انتخاب شد' : 'کاربر ساخته شد') : 'افزودن کاربر' }}</h3><p id="user-create-context">{{ context.unitLabel }}</p></div><button type="button" class="ownership-button user-create-dialog__close" :disabled="busy || closing" aria-label="بستن پنجره افزودن کاربر" @click="close">×</button></header>
             <section v-if="created" class="user-create-dialog__success" role="status">
-                <strong>{{ created.first_name }} {{ created.last_name }}</strong><p>حساب کاربری ساخته شد. برای اتصال او به واحد، ثبت {{ processLabel }} را تکمیل کنید.</p>
-                <p>رمز اولیه: <bdi>123456789</bdi>؛ تغییر رمز در اولین ورود الزامی است.</p>
+                <strong>{{ created.first_name }} {{ created.last_name }}</strong><p>برای اتصال او به واحد، ثبت {{ processLabel }} را تکمیل کنید.</p>
+                <p v-if="created.reused">رمز و مشخصات حساب قبلی تغییر نکرد.</p>
+                <p v-else>رمز اولیه: <bdi>123456789</bdi>؛ تغییر رمز در اولین ورود الزامی است.</p>
                 <button type="button" class="ownership-button ownership-button--primary" data-user-create-done @click="close">ادامه ثبت {{ processLabel }}</button>
             </section>
             <form v-else novalidate :aria-busy="busy" @submit.prevent="submit">
-                <p class="user-create-dialog__hint">اطلاعات حساب کاربری را وارد کنید؛ {{ processLabel }} در مرحله بعد ثبت می‌شود.</p>
+                <p class="user-create-dialog__hint">اگر کاربر قبلاً ثبت شده، نام و نام خانوادگی و شماره موبایل همان حساب را وارد کنید. {{ processLabel }} در مرحله بعد ثبت می‌شود.</p>
                 <p v-if="error" role="alert" tabindex="-1" class="ownership-alert ownership-alert--error" data-user-create-error>{{ error }}</p>
                 <fieldset :disabled="busy || closing || uncertain"><legend class="visually-hidden">مشخصات کاربر</legend><DynamicForm v-model="form" :fields="fields" mode="create" lookup-base="/management/lookups" :csrf-token="csrfToken" :errors="errors" :group-optional="false" /></fieldset>
-                <footer class="user-create-dialog__actions"><button type="button" class="ownership-button" :disabled="busy || closing" @click="close">بازگشت به {{ processLabel }}</button><button type="submit" class="ownership-button ownership-button--primary" :disabled="busy || closing || uncertain" data-user-create-save>{{ busy ? 'در حال ثبت…' : 'ثبت کاربر' }}</button></footer>
+                <footer class="user-create-dialog__actions"><button type="button" class="ownership-button" :disabled="busy || closing" @click="close">بازگشت به {{ processLabel }}</button><button type="submit" class="ownership-button ownership-button--primary" :disabled="busy || closing || uncertain" data-user-create-save>{{ busy ? 'در حال ثبت…' : 'ثبت یا انتخاب کاربر' }}</button></footer>
             </form>
         </dialog>
     </Teleport>

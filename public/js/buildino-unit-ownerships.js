@@ -403,6 +403,7 @@
         } catch (error) { closeEndDialog(); report(error); }
         finally { busy = false; $('end-confirm').disabled = false; }
     };
+    let matchedAccount = null;
     const loadUsers = async (record = null) => {
         const ticket = ++userGeneration;
         try {
@@ -411,6 +412,13 @@
             if (record) url.searchParams.set('ownership_id', String(record.id));
             const rows = (await request(url)).data || [];
             if (ticket !== userGeneration) return;
+            if (matchedAccount?.unitId === unitId() && !record) {
+                const user = matchedAccount.user;
+                if (!rows.some(row => Number(row.id) === Number(user.id))) {
+                    rows.push({ id: user.id, label: `${user.first_name} ${user.last_name} — ${user.mobile}`, hasMobile: true });
+                }
+            }
+            matchedAccount = null;
             setOptions(userSelect, rows, rows.length ? 'جست‌وجو و انتخاب مالک' : 'کاربری برای این ساختمان ثبت نشده است');
             if (record && !rows.some((row) => Number(row.id) === Number(record.user_id))) {
                 userSelect.add(new Option(ownerName(record), String(record.user_id)));
@@ -480,14 +488,15 @@
     for (const link of [$('create-user'), $('manage-users')].filter(Boolean)) link.addEventListener('click', (event) => {
         event.preventDefault();
         if (busy || recordsLoading || !unitId() || !building()?.canCreateUser) return;
-        window.dispatchEvent(new CustomEvent('buildino:user-create', { detail: { unitId: unitId(), unitLabel: $('unit-label').textContent } }));
+        window.dispatchEvent(new CustomEvent('buildino:user-create', { detail: { unitId: unitId(), editing: Boolean(editing), unitLabel: $('unit-label').textContent } }));
     });
     window.addEventListener('buildino:user-create-ready', updateUserLinks);
     window.addEventListener('buildino:user-created', (event) => {
         if (Number(event.detail?.unitId) !== unitId() || !safeId(event.detail?.user?.id)) return;
         returnedOwner = String(event.detail.user.id);
+        matchedAccount = event.detail.user.reused ? event.detail : null;
         if (currentStep !== 'change') openEditor(); else void loadUsers(editing);
-        message('success', 'کاربر ساخته شد؛ برای اتصال او به واحد، ثبت مالکیت را تکمیل کنید.');
+        message('success', 'کاربر انتخاب شد. برای اتصال او به واحد، ثبت مالکیت را تکمیل کنید.');
     });
     endForm.addEventListener('submit', end);
 

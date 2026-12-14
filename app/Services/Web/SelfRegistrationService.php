@@ -385,11 +385,7 @@ final class SelfRegistrationService
     private function assertIdentityIsAvailable(
         array $data
     ): void {
-        if (
-            User::query()
-                ->where('mobile', $data['mobile'])
-                ->exists()
-        ) {
+        if (app(MobileAccount::class)->find($data['mobile'])) {
             throw ValidationException::withMessages([
                 'mobile' => [
                     'این شماره موبایل قبلاً ثبت شده است؛ از صفحه ورود استفاده کنید.',
