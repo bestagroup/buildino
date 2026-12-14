@@ -346,7 +346,7 @@ final class BuildingSetupWebTest extends TestCase
         $this->assertDatabaseCount('buildings', 2);
         $this->get("/management/building-setup?building_id=$id")->assertOk()
             ->assertViewHas('setupConfig', fn ($config) => $config['buildings']->contains('id', $id));
-        $this->get("/management?building_id=$id")->assertOk()->assertSee("operations?building_id=$id", false)->assertSee('ثبت ساختمان جدید');
+        $this->get("/management?building_id=$id")->assertOk()->assertSee("operations?building_id=$id", false)->assertDontSee('ثبت ساختمان جدید');
         $this->get("/management/operations?building_id=$id")->assertOk()->assertSee("ownerships?building_id=$id", false);
         foreach (['ownerships' => 'ownershipConfig', 'occupancies' => 'occupancyConfig'] as $key => $config) {
             $this->get("/management/operations/$key?building_id=$id")->assertOk()

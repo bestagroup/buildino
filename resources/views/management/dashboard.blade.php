@@ -169,9 +169,6 @@
     </div>
 </section>
 @endif
-@if ($canAddStandalone ?? false)
-    <div class="core-flow__actions"><a class="is-primary" href="{{ route('management.building-setup', ['new' => 1]) }}">ثبت ساختمان جدید</a></div>
-@endif
 <section class="hero-panel" id="overview">
     <div class="hero-panel__copy">
         <span class="eyebrow">

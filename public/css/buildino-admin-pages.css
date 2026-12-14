@@ -1,0 +1,81 @@
+.admin-page { min-width: 0; overflow-wrap: anywhere; }
+.admin-page .ownership-card__heading { flex-wrap: wrap; }
+.admin-page .admin-row { border-block-start: 1px solid var(--border); }
+.admin-page .admin-row[open] { padding-block-end: 20px; }
+.admin-page .admin-row > summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(135px, .6fr) auto;
+    align-items: center;
+    gap: 14px;
+    padding-block: 17px;
+    cursor: pointer;
+    font-size: 15px;
+}
+.admin-page summary::-webkit-details-marker { display: none; }
+.admin-page summary > bdi { justify-self: start; }
+.admin-page summary small, .admin-page dt {
+    display: block;
+    color: var(--muted);
+    margin-block-start: 5px;
+    font-size: 13px;
+}
+.admin-page .admin-link { color: var(--primary-700); justify-self: end; }
+.admin-page .admin-link::after { content: '⌄'; display: inline-block; margin-inline-start: 8px; }
+.admin-page details[open] .admin-link::after { transform: rotate(180deg); }
+.admin-page summary:hover .admin-link { text-decoration: underline; }
+.admin-page summary:focus-visible { box-shadow: var(--ui-focus-ring); }
+.admin-page .admin-state {
+    display: inline-flex;
+    gap: 6px;
+    justify-self: start;
+    align-items: center;
+    border-radius: 12px;
+    padding: 5px 11px;
+    background: var(--primary-50);
+    color: var(--primary-700);
+    font-size: 13px;
+}
+.admin-page [data-state="succeeded"] { background: var(--success-soft); color: var(--success); }
+.admin-page [data-state="failed"], .admin-page .admin-danger { color: var(--danger); }
+.admin-page .admin-meta, .admin-page .admin-hint {
+    margin: 0 0 16px;
+    padding: 14px 18px;
+    background: var(--surface-soft);
+    border-radius: 12px;
+    line-height: 1.9;
+    font-size: 14px;
+}
+.admin-page .admin-meta { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+.admin-page dd { margin: 0; }
+.admin-page .admin-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.admin-page .admin-actions:last-child { justify-content: flex-end; }
+.admin-page .admin-actions + h4 { border-block-start: 1px solid var(--border); padding-block-start: 18px; }
+.admin-page h4 { font-size: 16px; margin-block: 18px 14px; }
+.admin-page .admin-changes { white-space: pre-line; line-height: 1.9; margin: 0 0 16px; }
+.admin-page .admin-steps { overflow-x: auto; margin-block-end: 18px; border: 1px solid var(--border); border-radius: 12px; }
+.admin-page table { border-collapse: collapse; width: 100%; min-width: 480px; text-align: start; font-size: 14px; }
+.admin-page :is(th,td) { text-align: start; padding: 12px; border-block-end: 1px solid var(--border); }
+.admin-page thead { background: var(--surface-soft); }
+.admin-page code, .admin-page td:nth-child(2) { white-space: nowrap; }
+.admin-page .ownership-field .select2-container { width: 100% !important; min-width: 0; }
+@media (max-width: 720px) {
+    .admin-page .admin-row > summary { grid-template-columns: repeat(2, minmax(0,1fr)); font-size: 14px; }
+    .admin-page .admin-meta, .admin-page .ownership-form-grid { grid-template-columns: minmax(0,1fr); }
+    .admin-page .admin-actions > *, .admin-page .admin-actions button { width: 100%; }
+}
+.admin-page .admin-steps code { color: var(--text); }
+@media (max-width: 600px) {
+    .admin-page .admin-steps table, .admin-page .admin-steps tbody { display: block; min-width: 0; }
+    .admin-page .admin-steps thead { position: absolute; clip-path: inset(50%); }
+    .admin-page .admin-steps tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        padding: 12px;
+        gap: 6px;
+    }
+    .admin-page .admin-steps tr + tr { border-block-start: 1px solid var(--border); }
+    .admin-page .admin-steps :is(th,td) { border: 0; padding: 0; }
+    .admin-page .admin-steps [data-step-output] { grid-column: 1/-1; color: var(--muted); font-size: 13px; }
+    .admin-page .admin-steps code { white-space: normal; }
+}

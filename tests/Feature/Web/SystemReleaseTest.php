@@ -46,6 +46,9 @@ class SystemReleaseTest extends TestCase
         $manager = $this->actor('building_manager', ['email' => 'manager@example.test', 'mobile' => '09120000001']);
         $this->actingAs($actor)->post('/management/system-releases', ['version' => '2.0.0', 'changes' => 'اصلاح امکانات ساختمان'])->assertRedirect();
         $release = SystemRelease::firstOrFail();
+        $this->get('/management/system-releases?page=2')->assertOk()
+            ->assertSee('id="apply-release"', false)->assertSee('data-release-step="8"', false)
+            ->assertDontSee('id="release-version"', false);
         $this->postJson(route('management.releases.step', $release), ['step' => 1])->assertStatus(409);
         foreach ($release->steps as $index => $step) {
             Artisan::shouldReceive('call')->once()->with($step['command'], $step['command'] === 'migrate'
