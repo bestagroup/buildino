@@ -72,14 +72,14 @@
         while (floor.units.length < target) floor.units.push(makeUnit(block));
     };
     const resizeUnits = (block, floor, count) => {
-        setUnits(block, floor, clampCount(count, 0));
+        setUnits(block, floor, clampCount(count, 1));
         if (block.floors.every(item => item.units.length === floor.units.length)) {
             block.unitsPerFloor = floor.units.length;
         }
         renumberGeneratedUnits(block);
     };
     const resizeAllUnits = (block, count) => {
-        block.unitsPerFloor = clampCount(count, 0);
+        block.unitsPerFloor = clampCount(count, 1);
         for (const floor of block.floors) setUnits(block, floor, block.unitsPerFloor);
         renumberGeneratedUnits(block);
     };
@@ -96,7 +96,7 @@
                 : Number(block.startFloor ?? 1);
             const floor = { number, title: labelForFloor(number), units: [] };
             block.floors.push(floor);
-            setUnits(block, floor, clampCount(block.unitsPerFloor ?? 2, 0));
+            setUnits(block, floor, clampCount(block.unitsPerFloor ?? 2, 1));
         }
 
         renumberGeneratedUnits(block);
@@ -133,6 +133,9 @@
             for (const floor of block.floors) {
                 if (!Number.isInteger(floor.number) || numbers.has(floor.number)) errors.push({ step: 1, message: `شماره طبقات ${title} تکراری یا نامعتبر است.` });
                 numbers.add(floor.number);
+                if ((!floor.existing && !floor.units.length) || floor.units.length > 100) {
+                    errors.push({ step: 2, message: `تعداد واحدهای ${floor.title} باید بین ۱ تا ۱۰۰ باشد.` });
+                }
                 const units = new Set();
                 for (const unit of floor.units) {
                     const number = String(unit.unit_number ?? '').trim();
@@ -153,7 +156,7 @@
             }
         }
         if (!totals(draft.blocks).units) errors.push({ step: 2, message: 'حداقل یک واحد برای ساختمان تعریف کنید.' });
-        if (totals(draft.blocks).units > 2000) errors.push({ step: 1, message: 'در هر بار راه‌اندازی حداکثر ۲۰۰۰ واحد اضافه کنید.' });
+        if (totals(draft.blocks).units > 10000) errors.push({ step: 1, message: 'در هر بار راه‌اندازی حداکثر ۱۰٬۰۰۰ واحد اضافه کنید.' });
         return errors;
     };
     const list = async (api, path) => {
@@ -180,7 +183,7 @@
                 entry.floors.push({ number: Number(floor.floor_number), title: floor.title || labelForFloor(Number(floor.floor_number)), existing: true, id: floor.id, units: units.map((unit) => ({ id: unit.id, unit_number: unit.unit_number, auto_numbered: false, usage_type: unit.usage_type, existing: true, area: unit.area ?? '', bedrooms: unit.bedrooms ?? '' })) });
             }
             entry.floors.sort((a, b) => a.number - b.number);
-            if (entry.floors.length) entry.unitsPerFloor = entry.floors[0].units.length;
+            if (entry.floors.length) entry.unitsPerFloor = clampCount(entry.floors[0].units.length, 1);
             entry.startFloor =
                 entry.floors[0]?.number ?? 1;
             result.push(entry);
@@ -189,6 +192,7 @@
     };
     // Every explicit run reads current records before writes. A lost response
     // is recovered by stable codes and parent-scoped natural keys, not re-posted.
+    const unitPayload = item => ({ unit_number: String(item.unit_number).trim(), area: item.area === '' || item.area == null ? null : Number(item.area), bedrooms: item.bedrooms === '' || item.bedrooms == null ? null : Number(item.bedrooms), usage_type: item.usage_type, is_active: true });
     const execute = async (draft, api, progress = () => {}) => {
         const people = [];
         const problems = validate(draft);
@@ -248,13 +252,28 @@
                 const freshFloor = !floor;
                 if (!floor) { floor = await create(`blocks/${block.id}/floors`, { floor_number: plannedFloor.number, title: plannedFloor.title || labelForFloor(plannedFloor.number), sort_order: floors.length }); floors.push(floor); }
                 tick(`${plannedBlock.title}، ${plannedFloor.title}`, freshFloor);
-                const units = await list(api, `floors/${floor.id}/units?per_page=100`);
+                const units = freshFloor ? [] : await list(api, `floors/${floor.id}/units?per_page=100`);
+                const missing = plannedFloor.units.filter(item => !item.existing &&
+                    !units.some(row => same(row.unit_number, item.unit_number)));
+                const inserted = new Set();
+                if (draft.batchUnits && missing.length > 1) {
+                    const response = await api(`setup-units/${floor.id}`, {
+                        method: 'POST', body: JSON.stringify({ units: missing.map(unitPayload) }),
+                    });
+                    const rows = response?.data;
+                    if (!Array.isArray(rows) || rows.length !== missing.length ||
+                        !missing.every(item => rows.some(row => positiveId(row.id) && same(row.unit_number, item.unit_number)))) {
+                        throw new Error('نتیجه ثبت واحدها مشخص نیست. ادامه ثبت را بزنید.');
+                    }
+                    rows.forEach(row => inserted.add(row.id));
+                    units.push(...rows);
+                }
                 for (const plannedUnit of plannedFloor.units) {
                     let unit = plannedUnit.existing ? units.find((row) => same(row.id, plannedUnit.id)) : units.find((row) => same(row.unit_number, plannedUnit.unit_number));
                     if (plannedUnit.existing && !unit) throw new Error('یک واحد ثبت‌شده دیگر در دسترس نیست؛ اطلاعات فعلی ساختمان را دوباره انتخاب کنید.');
-                    const freshUnit = !unit;
+                    const freshUnit = !unit || inserted.has(unit.id);
                     if (!unit) {
-                        unit = await create(`floors/${floor.id}/units`, { unit_number: String(plannedUnit.unit_number).trim(), area: plannedUnit.area === '' || plannedUnit.area == null ? null : Number(plannedUnit.area), bedrooms: plannedUnit.bedrooms === '' || plannedUnit.bedrooms == null ? null : Number(plannedUnit.bedrooms), usage_type: plannedUnit.usage_type, is_active: true });
+                        unit = await create(`floors/${floor.id}/units`, unitPayload(plannedUnit));
                         units.push(unit);
                     }
                     firstUnitId ||= unit.id;

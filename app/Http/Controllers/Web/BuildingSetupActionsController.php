@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Actions\Unit\CreateUnit;
+use App\Enums\UnitUsageType;
 use App\Http\Controllers\Controller;
 use App\Models\Building;
 use App\Models\BuildingComplexRequest;
@@ -14,6 +16,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 final class BuildingSetupActionsController extends Controller
 {
@@ -37,6 +41,39 @@ final class BuildingSetupActionsController extends Controller
         $building = $registration->addStandalone($request->user(), $data);
 
         return response()->json(['data' => $building->only('id', 'complex_id')]);
+    }
+
+    public function storeUnits(Request $request, Floor $floor, PermissionChecker $permissions, CreateUnit $create): JsonResponse
+    {
+        $building = $floor->block?->building;
+        abort_unless($building && $permissions->allows($request->user(), 'units.create', $building)
+            && $permissions->allows($request->user(), 'units.view', $building), 403);
+
+        $rows = $request->validate([
+            'units' => ['required', 'array', 'list', 'min:1', 'max:100'],
+            'units.*' => ['array:unit_number,area,bedrooms,usage_type,is_active'],
+            'units.*.unit_number' => ['required', 'string', 'max:100', 'distinct:ignore_case'],
+            'units.*.area' => ['nullable', 'numeric', 'min:0'],
+            'units.*.bedrooms' => ['nullable', 'integer', 'between:0,50'],
+            'units.*.usage_type' => ['required', Rule::enum(UnitUsageType::class)],
+            'units.*.is_active' => ['sometimes', 'boolean'],
+        ])['units'];
+
+        $created = DB::transaction(function () use ($floor, $rows, $create): array {
+            $locked = Floor::query()->where('block_id', $floor->block_id)->lockForUpdate()->findOrFail($floor->id);
+            if ($locked->units()->count() + count($rows) > 100) {
+                throw ValidationException::withMessages(['units' => 'هر طبقه حداکثر ۱۰۰ واحد دارد.']);
+            }
+            if ($locked->units()->withTrashed()->whereIn('unit_number', array_column($rows, 'unit_number'))->exists()) {
+                throw ValidationException::withMessages(['units' => 'شماره واحد قبلاً ثبت شده است. اطلاعات طبقه را بررسی کنید.']);
+            }
+
+            return array_map(fn (array $row) => $create->execute([
+                ...$row, 'floor_id' => $locked->id, 'is_active' => true,
+            ])->only('id', 'unit_number'), $rows);
+        });
+
+        return response()->json(['data' => $created], 201);
     }
 
     public function complete(Request $request, Building $building, PermissionChecker $permissions, BuildingUserImportService $people): JsonResponse

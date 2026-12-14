@@ -82,8 +82,21 @@ for (const scenario of ['completed', 'completed-with-stale-draft', 'incomplete-d
                     adjust('[data-block-field="unitsPerFloor"]', -1);
                     adjust('[data-block-field="floorCount"]', 1);
                     expect(counts() === '1,1,1', 'Bulk count or new floor incorrect');
-                    adjust('[data-setup-blocks] [data-floor="1"] [data-floor-count]', 1);
-                    expect(counts() === '1,2,1', 'Independent count did not persist');
+                    const set = (name, value) => {
+                        const field = root.querySelector('[data-block-field="' + name + '"]');
+                        field.value = value;
+                        field.dispatchEvent(new Event('change', {bubbles:true}));
+                        expect(root.querySelectorAll('[data-setup-blocks] .setup-counter').length === 2, 'Unexpected extra counters');
+                    };
+                    set('floorCount', 1);
+                    expect(counts() === '1', 'Single unit building failed');
+                    set('floorCount', 100);
+                    expect(counts().split(',').length === 100, '100 floors failed');
+                    set('unitsPerFloor', 100);
+                    expect(counts() === Array(100).fill(100).join(','), '100x100 draft failed');
+                    root.querySelector('[data-setup-next]').click();
+                    expect(root.querySelectorAll(panel + 'details').length === 100, 'Missing floors');
+                    expect(root.querySelectorAll(panel + '[data-unit]').length === 100, 'Closed floor cards rendered');
                 }
                 expect(calls===0,'Return unexpectedly wrote or loaded structure');
                 document.getElementById('result').dataset.ok='true';

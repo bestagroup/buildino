@@ -91,7 +91,7 @@
         </section>
 
         <section data-setup-step="1" aria-labelledby="setup-floors-title" hidden>
-            <div class="setup-section-heading"><span>گام دوم</span><h3 id="setup-floors-title" tabindex="-1">چند طبقه و چند واحد در هر طبقه دارید؟</h3><p>تعداد طبقات، همکف و زیرزمین را مشخص کنید؛ شماره واحدها خودکار پیشنهاد می‌شود.</p></div>
+            <div class="setup-section-heading"><span>گام دوم</span><h3 id="setup-floors-title" tabindex="-1">چند طبقه و چند واحد در هر طبقه دارید؟</h3><p>تعداد طبقات و تعداد واحد در هر طبقه را از ۱ تا ۱۰۰ انتخاب کنید. شماره واحدها به‌ترتیب تعیین می‌شود.</p></div>
             <div class="setup-structure-summary" data-setup-structure-summary aria-live="polite"></div>
             <div data-setup-blocks></div>
             <button type="button" class="setup-button setup-button--soft" data-setup-add-block hidden>+ افزودن بخش به ساختار قبلی</button>

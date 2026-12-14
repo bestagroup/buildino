@@ -232,6 +232,8 @@ Route::middleware([
 
         Route::post('/building-setup/standalone', [\App\Http\Controllers\Web\BuildingSetupActionsController::class, 'standalone'])
             ->middleware('throttle:10,1')->name('building-setup.standalone');
+        Route::post('/building-setup/floors/{floor}/units', [\App\Http\Controllers\Web\BuildingSetupActionsController::class, 'storeUnits'])
+            ->middleware('throttle:api-v1')->name('building-setup.units');
         Route::post('/building-setup/{building}/complete', [\App\Http\Controllers\Web\BuildingSetupActionsController::class, 'complete'])
             ->middleware('throttle:api-v1')->name('building-setup.complete');
         Route::post('/building-setup/{building}/connect', [\App\Http\Controllers\Web\BuildingSetupActionsController::class, 'connect'])

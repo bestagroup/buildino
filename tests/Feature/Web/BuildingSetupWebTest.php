@@ -25,6 +25,22 @@ final class BuildingSetupWebTest extends TestCase
         $this->seed(RoleMatrixSeeder::class);
     }
 
+    public function test_setup_batch_is_scoped_atomic_and_limited_to_one_hundred_units_per_floor(): void
+    {
+        $own = $this->createBuildingGraph();
+        $other = $this->createBuildingGraph();
+        $this->actingAs($this->assigned('building_manager', $own['building']));
+        $url = '/management/building-setup/floors/'.$own['floor']->id.'/units';
+        $rows = array_map(fn ($n) => ['unit_number' => (string) $n, 'usage_type' => 'residential'], range(1, 99));
+        $this->postJson('/management/building-setup/floors/'.$other['floor']->id.'/units', ['units' => $rows])->assertForbidden();
+        $this->postJson($url, ['units' => [$rows[0], $rows[0]]])->assertUnprocessable();
+        $this->postJson($url, ['units' => [$rows[0], ['unit_number' => $own['unit']->unit_number, 'usage_type' => 'residential']]])->assertUnprocessable();
+        $this->assertSame(1, $own['floor']->units()->count());
+        $this->postJson($url, ['units' => $rows])->assertCreated()->assertJsonCount(99, 'data');
+        $this->postJson($url, ['units' => [['unit_number' => 'extra', 'usage_type' => 'residential']]])->assertUnprocessable();
+        $this->assertSame(100, $own['floor']->units()->count());
+    }
+
     public function test_same_host_management_api_request_is_treated_as_stateful(): void
     {
         $request = Request::create(

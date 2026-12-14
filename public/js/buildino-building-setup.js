@@ -27,7 +27,16 @@
     try {
         const saved = JSON.parse(sessionStorage.getItem(key) || 'null');
         if (saved?.version === 3 && Array.isArray(saved.draft?.blocks) && saved.draft.blocks.length <= 20 && saved.draft.blocks.every((block) => Array.isArray(block.floors) && block.floors.length <= 100 && block.floors.every((floor) => Array.isArray(floor.units) && floor.units.length <= 2000))) {
-            draft = saved.draft; step = draft.started ? 2 : Math.max(0, Math.min(2, Number(saved.step) || 0)); furthest = step; restored = true;
+            draft = saved.draft;
+            if (!draft.started) {
+                for (const block of draft.blocks) {
+                    block.unitsPerFloor = Math.max(1, Math.min(100, Number(block.unitsPerFloor) || 1));
+                    for (const floor of block.floors) {
+                        if (!floor.existing && !floor.units.length) engine.resizeUnits(block, floor, 1);
+                    }
+                }
+            }
+            step = draft.started ? 2 : Math.max(0, Math.min(2, Number(saved.step) || 0)); furthest = step; restored = true;
         }
     } catch { /* A broken or unavailable browser draft does not block setup. */ }
     const persist = () => { try { sessionStorage.setItem(key, JSON.stringify({ version: 3, draft, step })); } catch {} };
@@ -48,9 +57,11 @@
     };
     const api = async (path, options = {}) => {
         const standalone = path === 'setup-standalone';
-        const url = standalone ? new URL(config.completeUrl + '/standalone', location.origin) : new URL(path, config.apiBase + '/');
+        const batch = /^setup-units\/(\d+)$/.exec(path);
+        const url = batch ? new URL(config.completeUrl + '/floors/' + batch[1] + '/units', location.origin)
+            : standalone ? new URL(config.completeUrl + '/standalone', location.origin) : new URL(path, config.apiBase + '/');
         const base = new URL(`${config.apiBase}/`);
-        if (url.origin !== window.location.origin || (!standalone && !url.pathname.startsWith(base.pathname))) throw new Error('مسیر دریافت اطلاعات معتبر نیست.');
+        if (url.origin !== window.location.origin || (!batch && !standalone && !url.pathname.startsWith(base.pathname))) throw new Error('مسیر دریافت اطلاعات معتبر نیست.');
         await pauseIfNeeded();
         let response;
         try { response = await fetch(url, { credentials: 'same-origin', ...options, headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': config.csrfToken } }); }
@@ -114,7 +125,7 @@
         <button type="button" data-count-step="1" ${value >= 100 || draft.started ? 'disabled' : ''} aria-label="افزایش ${esc(label)}">+</button>
     </div>`;
     const floorCounter = floor => counter('data-floor-count', floor.units.length,
-        floor.units.filter(unit => unit.existing).length, 'تعداد واحدهای ' + floor.title);
+        Math.max(1, floor.units.filter(unit => unit.existing).length), 'تعداد واحدهای ' + floor.title);
     const renderBlocks = () => {
         const host = query('[data-setup-blocks]'); window.BuildinoSelect2?.destroy(host);
         host.innerHTML = draft.blocks.map((block, index) => `<article class="setup-block" data-block="${index}">
@@ -122,10 +133,7 @@
             <p class="setup-block__preview">${fa(block.floors.length)} طبقه · ${fa(block.floors.reduce((sum, floor) => sum + floor.units.length, 0))} واحد</p>
             <div class="setup-fields setup-count-fields">
                 <div class="setup-field"><span>تعداد طبقات</span>${counter('data-block-field="floorCount"', block.floors.length || 1, Math.max(1, block.floors.filter((floor) => floor.existing).length), 'تعداد طبقات')}</div>
-                <div class="setup-field"><span>تعداد پیش‌فرض واحدها (اعمال به همه طبقات)</span>${counter('data-block-field="unitsPerFloor"', block.unitsPerFloor, 0, 'واحدهای هر طبقه')}</div>
-            </div>
-            <div class="setup-floor-counts">
-                ${block.floors.map((floor, i) => `<div class="setup-field" data-floor="${i}"><span>${esc(floor.title)}</span>${floorCounter(floor)}</div>`).join('')}
+                <div class="setup-field"><span>تعداد واحد در هر طبقه</span>${counter('data-block-field="unitsPerFloor"', block.unitsPerFloor, 1, 'واحدهای هر طبقه')}</div>
             </div>
             <details class="setup-block__more" data-block-options ${block.optionsOpen ? 'open' : ''}>
                 <summary>تنظیمات بیشتر <small>کاربری و مشخصات واحدها</small></summary>
@@ -136,7 +144,7 @@
                     <label class="setup-field"><span>تعداد اتاق معمول <small>اختیاری</small></span><input type="number" data-block-field="defaultBedrooms" value="${esc(block.defaultBedrooms)}" min="0" max="50" step="1"></label>
                 </div>
             </details>
-            <p class="setup-note">${block.existing ? 'طبقات و واحدهای ثبت‌شده محفوظ‌اند. در گام بعد می‌توانید واحدهای تازه را اصلاح کنید.' : 'شماره طبقات و واحدها خودکار پیشنهاد می‌شود و در گام بعد قابل اصلاح است.'}</p>
+            <p class="setup-note">${block.existing ? 'طبقات و واحدهای ثبت‌شده محفوظ‌اند. در گام بعد می‌توانید واحدهای تازه را اصلاح کنید.' : 'برای تغییر تعداد واحدهای یک طبقه خاص، در گام بعد همان طبقه را باز کنید.'}</p>
         </article>`).join('');
         const totals = engine.totals(draft.blocks);
         query('[data-setup-structure-summary]').textContent = `پیش‌نمایش: ${draft.structureType ? '' : `${fa(totals.blocks)} بخش، `}${fa(totals.floors)} طبقه و ${fa(totals.units)} واحد`;
@@ -154,19 +162,16 @@
             <div class="setup-unit-person__names" ${samePerson ? 'hidden' : ''}>${[['first_name', 'نام'], ['last_name', 'نام خانوادگی']].map(([key, title]) => `<label class="setup-field"><span>${title} ${label} <span class="setup-required" aria-hidden="true">*</span></span><input type="text" aria-required="true" data-unit-field="${kind}_${key}" value="${esc(unit[`${kind}_${key}`] || '')}" maxlength="100" autocomplete="off"></label>`).join('')}</div>
             ${kind === 'resident' ? `<label class="setup-field"><span>تعداد ساکنان واحد <span class="setup-required" aria-hidden="true">*</span></span><input type="number" aria-required="true" data-unit-field="resident_count" value="${esc(unit.resident_count || '')}" min="1" max="1000" step="1"></label>` : ''}</section>`;
     }).join('');
-    const renderUnits = (keepOpen = false) => {
-        const open = new Set([...root.querySelectorAll('[data-setup-units] details[open]')]
-            .map(el => el.closest('[data-block]').dataset.block + ':' + el.dataset.floor));
+    const mountFloor = details => {
+        const host = details.querySelector('[data-floor-cards]');
+        if (host.childElementCount) return;
+        const blockIndex = Number(details.closest('[data-block]').dataset.block);
+        const floorIndex = Number(details.dataset.floor);
+        const floor = draft.blocks[blockIndex].floors[floorIndex];
         const selected = config.buildings.find(item => String(item.id) === String(draft.buildingId));
         const canOwner = draft.mode === 'existing' ? selected?.canSetupOwners : config.canSetupOwners;
         const canResident = draft.mode === 'existing' ? selected?.canSetupResidents : config.canSetupResidents;
-        renderTotals();
-        query('[data-setup-units]').innerHTML = draft.blocks.map((block, blockIndex) => `<div class="setup-unit-group" data-block="${blockIndex}">
-            ${draft.structureType ? '' : `<h4>${esc(block.title)}</h4>`}${block.floors.map((floor, floorIndex) => `<details class="setup-floor" data-floor="${floorIndex}" ${(keepOpen ? open.has(blockIndex + ':' + floorIndex) : floorIndex === 0) ? 'open' : ''}>
-                <summary><span class="setup-floor__title">${esc(floor.title)}</span><span class="setup-badge">${fa(floor.units.length)} واحد</span>${floor.existing ? '<span class="setup-badge">ثبت‌شده</span>' : ''}</summary>
-                <div class="setup-floor__content">
-                    <div class="setup-floor__header"><div class="setup-field"><span>تعداد واحدهای این طبقه</span>${floorCounter(floor)}</div></div>
-                    <div class="setup-unit-grid${floor.units.length > 4 ? ' setup-unit-grid--list' : ''}" style="--setup-unit-columns:${Math.max(1, Math.min(4, floor.units.length))}">${floor.units.map((unit, unitIndex) => `<article class="setup-unit-card" data-unit="${unitIndex}" aria-labelledby="setup-unit-${blockIndex}-${floorIndex}-${unitIndex}">
+        host.innerHTML = `<div class="setup-unit-grid${floor.units.length > 4 ? ' setup-unit-grid--list' : ''}" style="--setup-unit-columns:${Math.max(1, Math.min(4, floor.units.length))}">${floor.units.map((unit, unitIndex) => `<article class="setup-unit-card" data-unit="${unitIndex}" aria-labelledby="setup-unit-${blockIndex}-${floorIndex}-${unitIndex}">
                         <header class="setup-unit-card__header"><h5 id="setup-unit-${blockIndex}-${floorIndex}-${unitIndex}" class="setup-unit-card__title">واحد ${esc(unit.unit_number)}</h5><span class="setup-badge" data-status="${unit.existing ? 'saved' : 'draft'}">${unit.existing ? 'ثبت‌شده' : 'جدید'}</span></header>
                         <div class="setup-unit-card__fields">
                             <label class="setup-field"><span>شماره واحد</span><input type="text" data-unit-field="unit_number" value="${esc(unit.unit_number)}" maxlength="100" ${unit.existing ? 'readonly' : ''}></label>
@@ -175,10 +180,22 @@
                             ${[['owner', 'شماره موبایل مالک', canOwner], ['resident', 'شماره موبایل ساکن', canResident]].filter(([, , allowed]) => allowed).map(([kind, label]) => `<label class="setup-field setup-field--contact"><span>${label} <small>اختیاری</small></span><input type="tel" data-unit-field="${kind}_mobile" value="${esc(unit[`${kind}_mobile`] || '')}" maxlength="20" dir="ltr" inputmode="tel" placeholder="09xxxxxxxxx" autocomplete="off"></label>`).join('')}
                         </div>
                         ${(canOwner || canResident) ? `<div class="setup-unit-people">${unit.existing ? '<p class="setup-note">برای افزودن افراد، شماره وارد کنید؛ ارتباط‌های قبلی واحد حفظ می‌شوند.</p>' : ''}${unitPeople(unit)}</div>` : ''}
-                    </article>`).join('')}</div>${!floor.units.length ? '<p class="setup-note">این طبقه واحدی ندارد. با دکمه + واحد اضافه کنید.</p>' : ''}
+                    </article>`).join('')}</div>${!floor.units.length ? '<p class="setup-note">این طبقه واحدی ندارد. با دکمه + واحد اضافه کنید.</p>' : ''}`;
+    };
+    const renderUnits = (keepOpen = false) => {
+        const open = new Set([...root.querySelectorAll('[data-setup-units] details[open]')]
+            .map(el => el.closest('[data-block]').dataset.block + ':' + el.dataset.floor));
+        renderTotals();
+        query('[data-setup-units]').innerHTML = draft.blocks.map((block, blockIndex) => `<div class="setup-unit-group" data-block="${blockIndex}">
+            ${draft.structureType ? '' : `<h4>${esc(block.title)}</h4>`}${block.floors.map((floor, floorIndex) => `<details class="setup-floor" data-floor="${floorIndex}" ${(keepOpen ? open.has(blockIndex + ':' + floorIndex) : floorIndex === 0) ? 'open' : ''}>
+                <summary><span class="setup-floor__title">${esc(floor.title)}</span><span class="setup-badge">${fa(floor.units.length)} واحد</span>${floor.existing ? '<span class="setup-badge">ثبت‌شده</span>' : ''}</summary>
+                <div class="setup-floor__content">
+                    <div class="setup-floor__header"><div class="setup-field"><span>تعداد واحدهای این طبقه</span>${floorCounter(floor)}</div></div>
+                    <div data-floor-cards></div>
                 </div>
             </details>`).join('')}
         </div>`).join('');
+        root.querySelectorAll('[data-setup-units] details[open]').forEach(mountFloor);
     };
     const renderReview = () => {
         const count = engine.totals(draft.blocks);
@@ -260,7 +277,7 @@
         form.setAttribute('aria-busy', 'true');
         query('[data-setup-saving-label]').textContent = 'در حال بررسی و ثبت ساختار…';
         try {
-            const result = await engine.execute({ ...draft, useStandalone: config.canAddStandalone && !config.canCreateComplex }, api, ({ done, total, label }) => {
+            const result = await engine.execute({ ...draft, batchUnits: true, useStandalone: config.canAddStandalone && !config.canCreateComplex }, api, ({ done, total, label }) => {
                 query('[data-setup-progress]').value = Math.round(done / Math.max(total, 1) * 100);
                 query('[data-setup-saving-label]').textContent = `در حال ثبت: ${label}`;
                 query('[data-setup-saving-count]').textContent = `${fa(done)} از ${fa(total)} بخش بررسی و ثبت شد`;
@@ -335,6 +352,12 @@
         }
         clearError(); persist();
     });
+    form.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && event.target.matches('.setup-counter input')) {
+            event.preventDefault();
+            event.target.blur();
+        }
+    });
     form.addEventListener('change', (event) => {
         const input = event.target;
         if (draft.started || !input.matches('[data-block-field], [data-floor-count]')) return;
@@ -342,9 +365,9 @@
         const block = draft.blocks[blockIndex];
         const previousBlock = JSON.stringify(block);
         const count = digits(input.value).trim();
-        if (input.closest('.setup-counter') && !/^\d+$/.test(count)) {
+        if (input.closest('.setup-counter') && (!/^\d+$/.test(count) || Number(count) < 1 || Number(count) > 100)) {
             input.value = input.defaultValue;
-            errorMessage('تعداد را به صورت عدد صحیح و نامنفی وارد کنید.');
+            errorMessage('تعداد را به صورت عدد صحیح بین ۱ و ۱۰۰ وارد کنید.');
             return;
         }
         if (input.hasAttribute('data-floor-count')) {
@@ -360,7 +383,7 @@
                 for (const floor of block.floors) for (const unit of floor.units) if (!unit.existing && (unit[unitField] === '' || String(unit[unitField]) === String(previous))) unit[unitField] = input.value;
             }
         }
-        const exceeded = engine.totals(draft.blocks).units > 2000;
+        const exceeded = engine.totals(draft.blocks).units > 10000;
         if (exceeded) draft.blocks[blockIndex] = JSON.parse(previousBlock);
         if (step === 1) {
             renderBlocks();
@@ -369,12 +392,21 @@
             renderReview();
         }
         if (exceeded) {
-            errorMessage('در هر بار راه‌اندازی حداکثر ۲۰۰۰ واحد اضافه کنید.');
+            errorMessage('در هر بار راه‌اندازی حداکثر ۱۰٬۰۰۰ واحد اضافه کنید.');
             return;
         }
         clearError(); persist();
     });
     form.addEventListener('toggle', (event) => {
+        if (event.target.matches('details.setup-floor')) {
+            if (event.target.open) {
+                mountFloor(event.target);
+                updateNavigation();
+            } else {
+                event.target.querySelector('[data-floor-cards]').replaceChildren();
+            }
+            return;
+        }
         if (event.target.matches('[data-setup-optional]') && !draft.started) {
             draft.optionalOpen = event.target.open;
             persist();

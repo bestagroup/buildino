@@ -212,11 +212,11 @@ test('draft can shrink to one floor and one unit, then expand with independent c
     engine.resizeFloors(block, 3);
     engine.resizeUnits(block, block.floors[1], 0);
     engine.resizeUnits(block, block.floors[2], 3);
-    assert.deepEqual(block.floors.map(f => f.units.length), [1, 0, 3]);
+    assert.deepEqual(block.floors.map(f => f.units.length), [1, 1, 3]);
     const server = memoryApi();
     await engine.execute(plan, server.api);
-    assert.deepEqual(server.data.units.map(unit => unit.unit_number), ['1', '2', '3', '4']);
-    assert.deepEqual(server.data.floors.map(f => server.data.units.filter(u => u.floor_id === f.id).length), [1, 0, 3]);
+    assert.deepEqual(server.data.units.map(unit => unit.unit_number), ['1', '2', '3', '4', '5']);
+    assert.deepEqual(server.data.floors.map(f => server.data.units.filter(u => u.floor_id === f.id).length), [1, 1, 3]);
 });
 
 test('bulk reductions protect existing rows and allow a single unit on the first floor', () => {
@@ -228,4 +228,29 @@ test('bulk reductions protect existing rows and allow a single unit on the first
     engine.resizeFloors(block, 1);
     assert.equal(block.floors[0].number, 2);
     assert.equal(block.floors[0].units.length, 2);
+});
+
+test('100 floors by 100 units use one batch per floor and can resume', async () => {
+    const plan = draft(), block = plan.blocks[0], server = memoryApi();
+    plan.batchUnits = true;
+    engine.resizeFloors(block, 101);
+    engine.resizeAllUnits(block, 101);
+    let batches = 0;
+    const api = async (path, options) => {
+        if (!path.startsWith('setup-units/')) return server.api(path, options);
+        const floor_id = Number(path.split('/')[1]);
+        const { units } = JSON.parse(options.body);
+        assert.equal(units.length, 100);
+        batches++;
+        const data = units.map(item => {
+            const row = { ...item, floor_id, id: server.data.units.length + 1 };
+            server.data.units.push(row);
+            return row;
+        });
+        return { data };
+    };
+    assert.equal((await engine.execute(plan, api)).units, 10000);
+    assert.equal(server.data.units.at(-1).unit_number, '10000');
+    assert.equal((await engine.execute(plan, api)).created, 0);
+    assert.equal(batches, 100);
 });
