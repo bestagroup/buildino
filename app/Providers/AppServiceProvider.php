@@ -37,6 +37,7 @@ class AppServiceProvider extends ServiceProvider
          * Wallet and subscription provisioning are part of the Building domain
          * lifecycle. Both observers are idempotent.
          */
+        \App\Services\Subscriptions\ArchivedBuildingVisibility::register();
         User::observe(ProvisionWalletObserver::class);
         Unit::observe(ProvisionWalletObserver::class);
         Building::observe(ProvisionWalletObserver::class);

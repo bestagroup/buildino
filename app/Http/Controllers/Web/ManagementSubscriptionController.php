@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Building;
 use App\Models\BuildingSubscription;
 use App\Models\Plan;
+use App\Services\Subscriptions\BuildingRemoval;
 use App\Services\Subscriptions\SubscriptionService;
 use App\Support\Authorization\PermissionChecker;
 use Carbon\Carbon;
@@ -18,6 +19,7 @@ final class ManagementSubscriptionController extends Controller
 {
     public function __construct(
         private readonly PermissionChecker $permissions,
+        private readonly BuildingRemoval $removal,
         private readonly SubscriptionService $subscriptions
     ) {
     }
@@ -43,10 +45,26 @@ final class ManagementSubscriptionController extends Controller
             ->orderBy('id')
             ->get();
 
+        $canRemove = $this->removal->allowed($user);
+
         return view('management.subscriptions.index', [
+            'canRemove' => $canRemove,
+            'archived' => $canRemove ? Building::onlyTrashed()->latest('deleted_at')->get() : collect(),
             'buildings' => $buildings,
             'plans' => $plans,
         ]);
+    }
+
+    public function destroy(Request $request, Building $building): RedirectResponse
+    {
+        return back()->with('status', $this->removal->remove($request->user(), $building));
+    }
+
+    public function restore(Request $request, int $archived): RedirectResponse
+    {
+        $this->removal->restore($request->user(), $archived);
+
+        return back()->with('status', 'ساختمان و دسترسی‌های آن بازگردانده شد.');
     }
 
     public function activate(Request $request, Building $building): RedirectResponse

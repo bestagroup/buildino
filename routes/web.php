@@ -402,6 +402,11 @@ Route::middleware([
             [ManagementSubscriptionController::class, 'index']
         )->name('subscriptions.index');
 
+        Route::delete('/subscriptions/buildings/{building}', [ManagementSubscriptionController::class, 'destroy'])
+            ->name('subscriptions.destroy');
+        Route::post('/subscriptions/buildings/{archived}/restore', [ManagementSubscriptionController::class, 'restore'])
+            ->whereNumber('archived')->name('subscriptions.restore');
+
         Route::post(
             '/subscriptions/buildings/{building}/activate',
             [ManagementSubscriptionController::class, 'activate']

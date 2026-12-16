@@ -80,10 +80,39 @@
                         <button class="ownership-button ownership-button--primary" type="submit">فعال‌سازی اشتراک</button>
                     </div>
                 </form>
+                @if($canRemove)
+                    <details class="admin-row" @if($retry && $errors->has('building')) open @endif>
+                        <summary class="admin-danger">حذف ساختمان</summary>
+                        <p>ساختمان خالی بلافاصله و ساختمان دارای طبقه یا واحد بدون کاربر پس از بیش از یک ماه بی‌فعالیتی برای همیشه حذف می‌شود. ساختمان دارای کاربر فقط پس از بیش از سه ماه بی‌فعالیتی بایگانی می‌شود.</p>
+                        @if($retry && $errors->has('building'))
+                            <p role="alert" class="ownership-alert ownership-alert--error">{{ $errors->first('building') }}</p>
+                        @endif
+                        <form method="POST" action="{{ route('management.subscriptions.destroy', $building) }}" data-buildino-submit>
+                            @csrf
+                            @method('DELETE')
+                            <input type="hidden" name="form_building_id" value="{{ $building->id }}">
+                            <button type="submit" class="ownership-button admin-danger">تأیید حذف «{{ $building->title }}»</button>
+                        </form>
+                    </details>
+                @endif
             </details>
         @empty
             <p class="ownership-empty">ساختمانی در محدوده دسترسی شما وجود ندارد.</p>
         @endforelse
     </section>
+    @if($canRemove && $archived->isNotEmpty())
+        <section class="ownership-card">
+            <header class="ownership-card__heading"><h3>ساختمان‌های حذف‌شده (قابل بازگردانی)</h3></header>
+            @foreach($archived as $item)
+                <div class="admin-actions">
+                    <span>{{ $item->title }} · <bdi>{{ $item->code }}</bdi></span>
+                    <form method="POST" action="{{ route('management.subscriptions.restore', $item->id) }}" data-buildino-submit>
+                        @csrf
+                        <button class="ownership-button ownership-button--soft" type="submit">بازگردانی ساختمان</button>
+                    </form>
+                </div>
+            @endforeach
+        </section>
+    @endif
 </div>
 @endsection

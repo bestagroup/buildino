@@ -480,7 +480,7 @@ class BuildingController extends Controller
             $building
         );
 
-        $building->delete();
+        app(\App\Services\Subscriptions\BuildingRemoval::class)->remove(request()->user(), $building);
 
         return response()->noContent();
     }

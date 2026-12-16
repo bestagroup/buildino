@@ -45,6 +45,7 @@ final class ManagementHeaderContextService
         ])->values()->all();
 
         if ($building) {
+            $request->attributes->set('management_header_building', $building);
             // Read the same owner and currency as cash documents; never create wallets during rendering.
             $currency = $building->currency ?: 'IRR';
             $wallet = $building->wallets()->where('currency', $currency)->first();

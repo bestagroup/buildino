@@ -11,6 +11,7 @@ use App\Http\Middleware\EnsureVerifiedIdentity;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\NormalizeLocalizedDigits;
 use App\Http\Middleware\ResolveBuildingContext;
+use App\Http\Middleware\RecordBuildingVisit;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -88,6 +89,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(
             prepend: [
                 NormalizeLocalizedDigits::class,
+                RecordBuildingVisit::class,
             ],
             append: [
                 HandleInertiaRequests::class,
@@ -98,6 +100,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(
             prepend: [
                 NormalizeLocalizedDigits::class,
+                RecordBuildingVisit::class,
                 AssignRequestId::class,
                 ApplyApiSecurityHeaders::class,
             ]
